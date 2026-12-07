@@ -1,0 +1,135 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1d1d1f;
+  --muted: #6e6e73;
+  --line: #e5e5ea;
+  --sel: #efeefe;
+  --accent: #6c5ce7;
+  --mark: #6c5ce7;
+  --badge-bg: #f2f2f7;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1f1f23;
+    --fg: #f2f2f7;
+    --muted: #9a9aa2;
+    --line: #34343a;
+    --sel: #34315a;
+    --accent: #a29bfe;
+    --mark: #b8b2ff;
+    --badge-bg: #2c2c31;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 640px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+.bar {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+#query {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 17px;
+}
+
+#query::placeholder { color: var(--muted); }
+
+#results {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+#results:empty { display: none; }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: default;
+}
+
+.row[aria-selected="true"] { background: var(--sel); }
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--badge-bg);
+}
+
+img.icon { background: none; }
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.title, .url {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.url {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+mark {
+  background: none;
+  color: var(--mark);
+  font-weight: 600;
+}
+
+.kind {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--badge-bg);
+}
+
+.row[data-kind="tab"] .kind { color: var(--accent); }
+
+.hints {
+  display: flex;
+  gap: 14px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+kbd {
+  font: inherit;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}

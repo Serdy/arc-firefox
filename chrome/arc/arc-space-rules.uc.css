@@ -1,0 +1,150 @@
+/* arc-firefox: the space rules editor (arc-space-rules.uc.js). Decision: docs/decisions/0015-space-rules.md. */
+#arc-rules-panel {
+  --panel-padding: 12px;
+}
+
+#arc-rules-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 420px;
+  font: menu;
+
+  & h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  & hr {
+    width: 100%;
+    margin: 2px 0;
+    border: none;
+    border-top: 1px solid var(--panel-separator-color, rgb(128 128 128 / 0.4));
+  }
+
+  & input[type="text"],
+  & select {
+    font: inherit;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--panel-separator-color, rgb(128 128 128 / 0.4));
+    background: var(--input-bgcolor, Field);
+    color: var(--input-color, FieldText);
+    min-width: 0;
+  }
+
+  & button {
+    font: inherit;
+  }
+}
+
+.arc-rules-note {
+  margin: 0;
+  opacity: 0.75;
+}
+
+.arc-rules-error {
+  margin: 0;
+  color: var(--text-color-error, #d70022);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.arc-rules-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#arc-rules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.arc-rules-rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 8px;
+  border-radius: 6px;
+  background: rgb(128 128 128 / 0.1);
+
+  & button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    border-radius: 4px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    color: inherit;
+  }
+
+  & button:hover:not(:disabled) {
+    background: rgb(128 128 128 / 0.25);
+  }
+
+  & button:disabled {
+    opacity: 0.3;
+  }
+}
+
+.arc-rules-kind {
+  flex: none;
+  font-size: 11px;
+  opacity: 0.7;
+  min-width: 6.5em;
+}
+
+.arc-rules-pattern {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, monospace;
+}
+
+.arc-rules-space {
+  flex: none;
+  max-width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.arc-rules-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+
+  & select {
+    flex: none;
+  }
+
+  & input {
+    flex: 1;
+  }
+
+  & button {
+    padding: 4px 12px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: var(--color-accent-primary, AccentColor);
+    color: var(--button-text-color-primary, AccentColorText);
+  }
+}

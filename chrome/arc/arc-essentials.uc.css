@@ -1,0 +1,124 @@
+/* arc-firefox: Essentials, like Arc Favourites. Used with arc-essentials.uc.js.
+   Decision: docs/decisions/0007-essentials.md.
+   In the Arc layout ([arc-sidebar], expanded vertical tabs) the Firefox pinned tabs show as a grid of square
+   tiles at the top of the sidebar: favicon only, rounded, a light background, the selected tile brighter.
+   The script sets --arc-essentials-columns (3 or 4) from the grid width. */
+
+:root {
+  --arc-essential-height: 44px;
+  --arc-essential-gap: 6px;
+  --arc-essential-radius: 10px;
+  --arc-essential-icon: 20px;
+  --arc-essential-bg: rgb(255 255 255 / 0.32);
+  --arc-essential-hover: rgb(255 255 255 / 0.5);
+  --arc-essential-selected: rgb(255 255 255 / 0.85);
+  --arc-essential-selected-shadow: 0 1px 3px rgb(0 0 0 / 0.14), 0 0 0 0.5px rgb(0 0 0 / 0.06);
+  --arc-essential-dot: rgb(29 35 48 / 0.55);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arc-essential-bg: rgb(255 255 255 / 0.07);
+    --arc-essential-hover: rgb(255 255 255 / 0.12);
+    --arc-essential-selected: rgb(255 255 255 / 0.2);
+    --arc-essential-selected-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+    --arc-essential-dot: rgb(238 240 244 / 0.6);
+  }
+}
+
+:root[arc-sidebar] #pinned-tabs-container[orient="vertical"] {
+  min-height: 0 !important;
+
+  &::part(items-wrapper) {
+    display: grid !important;
+    grid-template-columns: repeat(var(--arc-essentials-columns, 4), minmax(0, 1fr)) !important;
+    grid-auto-rows: calc(var(--arc-essential-height) + var(--arc-essential-gap)) !important;
+    gap: 0 !important;
+    padding: 1px 7px 5px !important;
+  }
+
+  /* No grid gap: the Firefox drag code shifts tiles by one tile width. The gap is padding inside the tile. */
+  & .tabbrowser-tab {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: calc(var(--arc-essential-height) + var(--arc-essential-gap));
+    margin: 0 !important;
+    padding: calc(var(--arc-essential-gap) / 2) !important;
+  }
+
+  & .tab-stack {
+    height: 100%;
+  }
+
+  & .tab-background {
+    margin: 0 !important;
+    border-radius: var(--arc-essential-radius) !important;
+    background: var(--arc-essential-bg) !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  & .tabbrowser-tab:hover .tab-background {
+    background: var(--arc-essential-hover) !important;
+  }
+
+  & .tabbrowser-tab:is([selected], [multiselected], [arc-peek-parent]) .tab-background {
+    background: var(--arc-essential-selected) !important;
+    box-shadow: var(--arc-essential-selected-shadow) !important;
+  }
+
+  & .tab-content {
+    justify-content: center;
+    padding: 0 !important;
+  }
+
+  & .tab-label-container,
+  & .tab-close-button {
+    display: none !important;
+  }
+
+  & :is(.tab-icon-image, .tab-throbber, .tab-icon-pending) {
+    width: var(--arc-essential-icon) !important;
+    height: var(--arc-essential-icon) !important;
+    margin: 0 !important;
+  }
+
+  /* An unloaded Essential: the icon a little faded, in colour (Firefox makes it grey). */
+  & .tabbrowser-tab:is([pending], [discarded]):not([selected]) .tab-icon-image {
+    opacity: 0.7;
+    filter: none !important;
+  }
+
+  /* Audio: the Firefox speaker overlay, at the top right of the tile. */
+  & .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]) {
+    position: absolute;
+    top: 3px !important;
+    inset-inline-end: 3px !important;
+  }
+
+  & .tab-icon-stack {
+    position: static;
+  }
+
+  & .tab-content {
+    position: relative;
+  }
+
+  /* The tab left its Essential URL: a small dot under the icon. */
+  & .tabbrowser-tab[arc-essential-changed] .tab-content::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 5px;
+    inset-inline-start: calc(50% - 2px);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--arc-essential-dot);
+  }
+}
+
+/* No divider between the grid and the space tabs. Arc has a small gap only. */
+:root[arc-sidebar] #vertical-pinned-tabs-splitter {
+  display: none !important;
+}

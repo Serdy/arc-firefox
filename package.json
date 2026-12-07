@@ -1,0 +1,17 @@
+{
+  "name": "arc-firefox",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Arc-like Firefox without a fork: command bar extension.",
+  "type": "module",
+  "scripts": {
+    "lint": "web-ext lint --source-dir extension",
+    "build": "web-ext build --source-dir extension --artifacts-dir dist --filename arc-command-bar-{version}.xpi --overwrite-dest",
+    "test": "node --test test/*.test.js",
+    "sign": "web-ext sign --source-dir extension --artifacts-dir dist --channel unlisted"
+  },
+  "devDependencies": {
+    "web-ext": "10.8.0"
+  }
+}

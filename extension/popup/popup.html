@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Command bar</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <div class="bar">
+    <input id="query" type="text" placeholder="Search tabs and history, or type a URL" autocomplete="off" spellcheck="false" autofocus>
+  </div>
+  <ul id="results" role="listbox" aria-label="Results"></ul>
+  <footer class="hints">
+    <span><kbd>↵</kbd> switch / open</span>
+    <span><kbd class="accel">⌘</kbd><kbd>↵</kbd> search / go to URL</span>
+    <span><kbd class="accel">⌘</kbd><kbd>⌫</kbd> close tab</span>
+    <span><kbd>esc</kbd> close</span>
+  </footer>
+</body>
+</html>

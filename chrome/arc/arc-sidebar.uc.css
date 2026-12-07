@@ -1,0 +1,334 @@
+/* arc-firefox: Arc look for the window. Used with arc-sidebar.uc.js.
+   Needs native vertical tabs (sidebar.verticalTabs). The script sets [arc-sidebar] on the root
+   while the sidebar is expanded, and --arc-sidebar-width / --arc-toolbox-height. */
+
+:root {
+  --arc-bg: #c6d3e0;
+  --arc-text: #1d2330;
+  --arc-text-dim: rgb(29 35 48 / 0.6);
+  --arc-row-hover: rgb(255 255 255 / 0.3);
+  --arc-row-selected: rgb(255 255 255 / 0.78);
+  --arc-row-selected-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  --arc-pill-bg: rgb(255 255 255 / 0.38);
+  --arc-pill-hover: rgb(255 255 255 / 0.55);
+  --arc-card-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 2px 8px rgb(0 0 0 / 0.12);
+  --arc-card-gap: 8px;
+  --arc-card-radius: 10px;
+  --arc-row-radius: 8px;
+  --arc-pill-height: 36px;
+  --arc-edge-width: 10px;
+  --arc-peek-duration: 150ms;
+  --arc-peek-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 4px 0 24px rgb(0 0 0 / 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arc-bg: #3d414c;
+    --arc-text: #eef0f4;
+    --arc-text-dim: rgb(238 240 244 / 0.55);
+    --arc-row-hover: rgb(255 255 255 / 0.07);
+    --arc-row-selected: rgb(255 255 255 / 0.16);
+    --arc-row-selected-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    --arc-pill-bg: rgb(255 255 255 / 0.08);
+    --arc-pill-hover: rgb(255 255 255 / 0.13);
+    --arc-card-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.4), 0 2px 10px rgb(0 0 0 / 0.3);
+    --arc-peek-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.5), 4px 0 24px rgb(0 0 0 / 0.45);
+  }
+}
+
+/* One tinted colour for the window frame, toolbar and sidebar. */
+:root:has(#tabbrowser-tabs[orient="vertical"]):not([lwtheme-image]) {
+  --toolbox-bgcolor: var(--arc-bg);
+  --toolbox-bgcolor-inactive: var(--arc-bg);
+  --toolbar-bgcolor: var(--arc-bg);
+  --toolbar-color: var(--arc-text);
+  --toolbox-textcolor: var(--arc-text);
+  --sidebar-background-color: var(--arc-bg);
+  --sidebar-text-color: var(--arc-text);
+  --tabpanel-background-color: var(--arc-bg);
+
+  & #navigator-toolbox,
+  & #nav-bar,
+  & #browser,
+  & #sidebar-container,
+  & sidebar-main {
+    background: var(--arc-bg) !important;
+    color: var(--arc-text);
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  & #sidebar-launcher-splitter {
+    border: none !important;
+    background: transparent !important;
+  }
+
+  /* The page as a rounded card. */
+  & #tabbrowser-tabbox {
+    margin: var(--arc-card-gap) !important;
+    margin-inline-start: 0 !important;
+    border-radius: var(--arc-card-radius) !important;
+    box-shadow: var(--arc-card-shadow) !important;
+    overflow: clip;
+    outline: none !important;
+  }
+}
+
+/* Tab rows, like Arc: favicon, title, close x on hover, selected row as a light pill. */
+#tabbrowser-tabs[orient="vertical"] {
+  & .tabbrowser-tab {
+    --tab-border-radius: var(--arc-row-radius);
+    --tab-selected-outline-color: transparent;
+    --tab-outline-color: transparent;
+    color: var(--arc-text);
+
+    & .tab-background {
+      border-radius: var(--arc-row-radius) !important;
+      outline: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+    }
+
+    &:hover .tab-background {
+      background: var(--arc-row-hover) !important;
+    }
+
+    &:is([selected], [multiselected], [arc-peek-parent]) .tab-background {
+      background: var(--arc-row-selected) !important;
+      box-shadow: var(--arc-row-selected-shadow) !important;
+    }
+
+    & .tab-close-button {
+      visibility: hidden;
+    }
+
+    &:hover .tab-close-button {
+      visibility: visible;
+    }
+  }
+
+  & #tabs-newtab-button {
+    color: var(--arc-text-dim);
+    border-radius: var(--arc-row-radius);
+  }
+
+  & #tabs-newtab-button:hover {
+    background: var(--arc-row-hover);
+    color: var(--arc-text);
+  }
+}
+
+/* The URL pill and the edge strip. Hidden outside the Arc layout. */
+#arc-url-pill,
+#arc-sidebar-edge {
+  display: none;
+}
+
+:root[arc-sidebar] {
+  /* The toolbox leaves the page flow and sits on top of the sidebar. The page then starts at the
+     top of the window. The sidebar content starts under the toolbox. */
+  & #navigator-toolbox {
+    position: fixed !important;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    width: var(--arc-sidebar-width, 240px) !important;
+    z-index: 3;
+  }
+
+  & sidebar-main {
+    padding-top: var(--arc-toolbox-height, 88px) !important;
+  }
+
+  /* Firefox puts the dragged row (position: absolute) at "row top - tab list top" in its containing block.
+     It expects the containing block to start at the tab list top. Here the tab list starts under the toolbox,
+     so without this the dragged row shows a toolbox height above the pointer, and Firefox moves the wrong rows. */
+  & #tabbrowser-tabs {
+    position: relative;
+  }
+
+  & #nav-bar {
+    padding-inline-end: 6px !important;
+  }
+
+  /* Window buttons, sidebar button, then back, forward and reload at the end of the row. */
+  & #nav-bar-customization-target > :not(#sidebar-button, #back-button, #forward-button, #stop-reload-button, #urlbar-container, #unified-extensions-button),
+  & #nav-bar-overflow-button,
+  & #PersonalToolbar {
+    display: none !important;
+  }
+
+  & #sidebar-button > .toolbarbutton-badge-stack {
+    background: transparent !important;
+  }
+
+  & #sidebar-button:hover > .toolbarbutton-badge-stack {
+    background: var(--arc-row-hover) !important;
+  }
+
+  /* The user can have any toolbar order. This row always has this order. */
+  & #sidebar-button {
+    order: 1;
+  }
+
+  & #back-button {
+    order: 2;
+    margin-inline-start: auto !important;
+  }
+
+  & #forward-button {
+    order: 3;
+  }
+
+  & #stop-reload-button {
+    order: 4;
+  }
+
+  /* The urlbar shows only as the floating box (floating-urlbar.uc.js), which is position: fixed itself.
+     The container is off screen and out of the row, not display: none: Firefox still focuses the urlbar
+     (F6, new window, search from the new tab page), and the script then opens the box. */
+  & #urlbar-container {
+    position: fixed !important;
+    inset-block-start: 0;
+    inset-inline-start: -10000px;
+    width: 600px !important;
+  }
+
+  /* The extensions button and the menu button sit small at the end of the pill row. */
+  & :is(#unified-extensions-button, #PanelUI-button) {
+    position: absolute !important;
+    inset-block-start: calc(var(--arc-toolbox-height, 88px) - var(--arc-pill-height) - 6px);
+    height: var(--arc-pill-height);
+    opacity: 0.7;
+  }
+
+  & #unified-extensions-button {
+    inset-inline-end: 38px;
+  }
+
+  & #PanelUI-button {
+    inset-inline-end: 6px;
+  }
+
+  & :is(#unified-extensions-button, #PanelUI-button):hover {
+    opacity: 1;
+  }
+
+  & #arc-url-pill {
+    display: flex;
+    height: var(--arc-pill-height);
+    margin: 2px 76px 6px 10px;
+    padding-inline: 10px;
+    gap: 8px;
+    border-radius: var(--arc-row-radius);
+    background: var(--arc-pill-bg);
+    color: var(--arc-text);
+    font-size: 13px;
+    cursor: default;
+  }
+
+  & #arc-url-pill:hover {
+    background: var(--arc-pill-hover);
+  }
+
+  & #arc-url-pill[empty] {
+    color: var(--arc-text-dim);
+  }
+
+  & #arc-url-pill-icon {
+    width: 14px;
+    height: 14px;
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
+    fill-opacity: 0.7;
+  }
+
+  & #arc-url-pill-label {
+    flex: 1;
+    margin: 0;
+  }
+}
+
+/* Auto-hide (arc-sidebar.uc.js, pref arc.sidebar.autohide). The sidebar and the toolbox leave the
+   page flow and wait off screen. The page card fills the window. [arc-sidebar-peek] slides them in
+   over the page; the page does not resize.
+   The offset is `inset-inline-start`, not `translate`: a transform on the toolbox makes it the containing
+   block of the floating urlbar (position: fixed, inside the toolbox), and the Cmd+T box then moves with it. */
+:root[arc-sidebar][arc-autohide] {
+  --arc-peek-hidden-offset: calc(-1 * var(--arc-sidebar-width, 240px) - 32px);
+
+  & #sidebar-container,
+  & #navigator-toolbox {
+    position: fixed !important;
+    inset-block-start: 0;
+    inset-inline-start: var(--arc-peek-hidden-offset);
+    width: var(--arc-sidebar-width, 240px) !important;
+    visibility: hidden;
+    transition:
+      inset-inline-start var(--arc-peek-duration) ease,
+      visibility var(--arc-peek-duration);
+  }
+
+  & #sidebar-container {
+    inset-block-end: 0;
+    z-index: 3;
+    border-start-end-radius: var(--arc-card-radius);
+    border-end-end-radius: var(--arc-card-radius);
+  }
+
+  /* Above the sidebar. floating-urlbar.uc.css sets 3 !important while the box is open. */
+  & #navigator-toolbox {
+    z-index: 4 !important;
+    border-start-end-radius: var(--arc-card-radius);
+  }
+
+  /* The floating box is inside the toolbox. It shows also while the sidebar is hidden. */
+  & #urlbar[arc-floating] {
+    visibility: visible;
+  }
+
+  & #sidebar-launcher-splitter {
+    display: none !important;
+  }
+
+  /* The gap around the page card drags the window, like a title bar. Children of a drag area also
+     drag, so the card and the sidebar opt out. */
+  & #browser {
+    -moz-window-dragging: drag;
+  }
+
+  & :is(#tabbrowser-tabbox, #sidebar-container) {
+    -moz-window-dragging: no-drag;
+  }
+
+  /* #browser raises the specificity over the card rule above (it has an id inside :has). */
+  & #browser #tabbrowser-tabbox {
+    margin-inline-start: var(--arc-card-gap) !important;
+  }
+
+  & #arc-sidebar-edge {
+    display: flex;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: var(--arc-edge-width);
+    z-index: 2;
+    -moz-window-dragging: no-drag;
+  }
+
+  &[arc-sidebar-peek] {
+    & #sidebar-container,
+    & #navigator-toolbox {
+      inset-inline-start: 0;
+      visibility: visible;
+    }
+
+    & #sidebar-container {
+      box-shadow: var(--arc-peek-shadow) !important;
+    }
+  }
+}
+
+:root[arc-sidebar][arc-autohide][lwtheme-image] :is(#sidebar-container, #navigator-toolbox) {
+  background-color: var(--toolbox-bgcolor);
+}

@@ -1,0 +1,141 @@
+/* arc-firefox: Peek look. Used with arc-peek.uc.js. Decision: docs/decisions/0009-peek.md.
+   The panel of the Peek tab ([arc-peek-panel]) covers the content area. Its padding is the backdrop;
+   its .browserContainer is the card. The panel of the tab under it stays visible behind it. */
+
+:root {
+  --arc-peek-backdrop: rgb(0 0 0 / 0.28);
+  --arc-peek-inset-block: 5%;
+  --arc-peek-inset-inline: 6%;
+  --arc-peek-radius: 12px;
+  --arc-peek-card-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 12px 48px rgb(0 0 0 / 0.32);
+  --arc-peek-button-size: 32px;
+  --arc-peek-button-bg: rgb(255 255 255 / 0.92);
+  --arc-peek-button-hover: rgb(255 255 255);
+  --arc-peek-button-color: #1d2330;
+  --arc-peek-time: 180ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arc-peek-backdrop: rgb(0 0 0 / 0.45);
+    --arc-peek-card-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 12px 48px rgb(0 0 0 / 0.55);
+    --arc-peek-button-bg: rgb(58 62 72 / 0.95);
+    --arc-peek-button-hover: rgb(78 83 95);
+    --arc-peek-button-color: #eef0f4;
+  }
+}
+
+.tabbrowser-tab[arc-peek-tab] {
+  display: none !important;
+}
+
+#tabbrowser-tabpanels > .browserSidebarContainer[arc-peek-panel] {
+  z-index: 3;
+  padding: var(--arc-peek-inset-block) var(--arc-peek-inset-inline);
+  background: transparent;
+  transition: background-color var(--arc-peek-time) ease-out;
+
+  &[arc-peek-shown] {
+    background-color: var(--arc-peek-backdrop);
+  }
+
+  & > .browserContainer {
+    border-radius: var(--arc-peek-radius);
+    overflow: clip;
+    box-shadow: var(--arc-peek-card-shadow);
+    transform-origin: var(--arc-peek-origin, 50% 50%);
+    transform: scale(0.9);
+    opacity: 0;
+    transition:
+      transform var(--arc-peek-time) cubic-bezier(0.2, 0.9, 0.3, 1),
+      opacity var(--arc-peek-time) ease-out;
+  }
+
+  &[arc-peek-shown] > .browserContainer {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+#arc-peek-buttons {
+  position: absolute;
+  inset-block-start: var(--arc-peek-inset-block);
+  /* Next to the card, in the backdrop on the right. */
+  inset-inline-end: calc(var(--arc-peek-inset-inline) - var(--arc-peek-button-size) - 8px);
+  gap: 8px;
+  opacity: 0;
+  transition: opacity var(--arc-peek-time) ease-out;
+
+  [arc-peek-shown] > & {
+    opacity: 1;
+  }
+}
+
+.arc-peek-button {
+  appearance: none;
+  width: var(--arc-peek-button-size);
+  height: var(--arc-peek-button-size);
+  margin: 0;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--arc-peek-button-bg);
+  color: var(--arc-peek-button-color);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+  -moz-context-properties: fill;
+  fill: currentColor;
+
+  &:hover {
+    background: var(--arc-peek-button-hover);
+  }
+
+  &:hover:active {
+    scale: 0.94;
+  }
+
+  & > .toolbarbutton-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  & > .toolbarbutton-text {
+    display: none;
+  }
+}
+
+#arc-peek-close {
+  list-style-image: url("chrome://global/skin/icons/close.svg");
+}
+
+#arc-peek-expand {
+  list-style-image: url("chrome://global/skin/icons/open-in-new.svg");
+}
+
+#arc-peek-copy {
+  list-style-image: url("chrome://global/skin/icons/link.svg");
+
+  &[arc-copied] {
+    list-style-image: url("chrome://global/skin/icons/check.svg");
+  }
+}
+
+#arc-peek-split {
+  list-style-image: url("chrome://browser/skin/split-view-right-16.svg");
+}
+
+/* A split view keeps #tabbrowser-tabpanels a flex row (Firefox, [splitview]). The Peek panel then covers
+   the content area over both panes (arc-split-view.uc.js). */
+#tabbrowser-tabpanels[splitview] > .browserSidebarContainer[arc-peek-panel] {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tabbrowser-tabpanels > .browserSidebarContainer[arc-peek-panel],
+  #tabbrowser-tabpanels > .browserSidebarContainer[arc-peek-panel] > .browserContainer,
+  #arc-peek-buttons {
+    transition: none;
+  }
+}

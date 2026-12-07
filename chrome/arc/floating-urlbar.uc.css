@@ -1,0 +1,172 @@
+/* arc-firefox: floating urlbar look. Used with floating-urlbar.uc.js.
+   The script sets [arc-floating] on #urlbar and [arc-floating-urlbar] on the root
+   while the box is open. */
+
+:root {
+  --arc-floating-width: min(760px, calc(100vw - 64px));
+  --arc-floating-input-font-size: 22px;
+  --arc-floating-row-font-size: 16px;
+  --arc-floating-icon-size: 20px;
+}
+
+#urlbar[arc-floating] {
+  position: fixed !important;
+  inset-block-start: 22vh !important;
+  /* Not translate: the results view anchors to the untransformed box. */
+  inset-inline-start: calc((100vw - var(--arc-floating-width)) / 2) !important;
+  width: var(--arc-floating-width) !important;
+  --urlbar-height: 60px;
+  --urlbar-icon-padding: calc((var(--urlbar-basic-component-size) - var(--arc-floating-icon-size)) / 2);
+  --urlbarview-favicon-size: var(--arc-floating-icon-size);
+  --urlbarview-row-min-height: 48px;
+  --urlbarview-row-padding-block: 9px;
+  font-size: var(--arc-floating-row-font-size);
+}
+
+#urlbar[arc-floating] .urlbar-input {
+  font-size: var(--arc-floating-input-font-size) !important;
+}
+
+/* Arc shows the page favicon (Cmd+L), a magnifier (empty Cmd+T) or the selected row's icon.
+   floating-urlbar.uc.js sets the image. The Firefox site identity and trust icons are hidden. */
+#arc-floating-icon {
+  display: none;
+}
+
+#urlbar[arc-floating] #arc-floating-icon {
+  display: block;
+  flex-shrink: 0;
+  align-self: center;
+  width: var(--arc-floating-icon-size);
+  height: var(--arc-floating-icon-size);
+  margin-inline: 10px 6px;
+  -moz-context-properties: fill, fill-opacity;
+  fill: currentColor;
+  fill-opacity: 0.8;
+}
+
+#urlbar[arc-floating] :is(#identity-box, #trust-icon-container, #tracking-protection-icon-container) {
+  display: none !important;
+}
+
+#urlbar[arc-floating] #page-action-buttons,
+#urlbar[arc-floating] #urlbar-revert-button-container {
+  display: none;
+}
+
+/* The page box (#tabbrowser-tabbox) has z-index 2. The toolbox must paint above it. */
+:root[arc-floating-urlbar] #navigator-toolbox {
+  z-index: 3 !important;
+}
+
+/* Dim the page. pointer-events: none lets a click reach the page; the urlbar blur then closes the box. */
+:root[arc-floating-urlbar] #tabbrowser-tabbox::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-color: rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+/* Arc has no engine button, no group labels and no one-off engine row. */
+#urlbar[arc-floating] .searchmode-switcher,
+#urlbar[arc-floating] .search-one-offs {
+  display: none !important;
+}
+
+#urlbar[arc-floating] .urlbarView-row[label] {
+  margin-block-start: 0 !important;
+}
+
+#urlbar[arc-floating] .urlbarView-row[label]::before {
+  display: none !important;
+}
+
+/* Arc has no focus ring and no accent glow; it has a dark drop shadow. */
+#urlbar[arc-floating] .urlbar-input-container {
+  outline: none !important;
+}
+
+#urlbar[arc-floating] :is(.urlbar-background, .urlbarView-background) {
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.35) !important;
+}
+
+/* A thin line between the input and the rows. */
+#urlbar[arc-floating] .urlbarView-results {
+  border-block-start: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* Rows: "Title — domain" in grey, no source badge on the icon, no "Visit" or
+   "Search with Google" text, no bold match text. */
+#urlbar[arc-floating] {
+  --urlbarview-separator-char: "—";
+}
+
+#urlbar[arc-floating] .urlbarView-type-icon {
+  display: none !important;
+}
+
+#urlbar[arc-floating] .urlbarView-favicon {
+  mask-image: none !important;
+}
+
+#urlbar[arc-floating] .urlbarView-url {
+  color: color-mix(in srgb, currentColor 55%, transparent) !important;
+}
+
+#urlbar[arc-floating] .urlbarView-row:not([type="switchtab"]) .urlbarView-action {
+  visibility: collapse !important;
+}
+
+#urlbar[arc-floating] .urlbarView-row:not([has-url], [type="switchtab"]) .urlbarView-title-separator::before {
+  content: "" !important;
+  margin: 0 !important;
+}
+
+#urlbar[arc-floating] .urlbarView-title {
+  font-weight: 500;
+}
+
+#urlbar[arc-floating] :is(.urlbarView-title, .urlbarView-url) strong {
+  font-weight: inherit;
+}
+
+/* Search suggestions: a magnifier and the text, like Arc. No entity image or description. */
+#urlbar[arc-floating] .urlbarView-row[type="rich-search"] {
+  --urlbarview-icon-size: var(--arc-floating-icon-size);
+  --urlbarview-icon-border-radius: 0;
+  min-height: auto !important;
+}
+
+#urlbar[arc-floating] .urlbarView-row[type="rich-search"] .urlbarView-favicon {
+  content: url("chrome://global/skin/icons/search-glass.svg");
+  -moz-context-properties: fill;
+  fill: currentColor;
+}
+
+#urlbar[arc-floating] .urlbarView-row[type="rich-search"] .urlbarView-row-body-description {
+  display: none !important;
+}
+
+/* "Switch to Tab →" in grey at the end of the row, no chip border. */
+#urlbar[arc-floating] .urlbarView-row[type="switchtab"] .urlbarView-row-body-top-no-wrap {
+  flex-grow: 1;
+  max-width: none;
+}
+
+#urlbar[arc-floating] .urlbarView-row[type="switchtab"] .urlbarView-action {
+  border: none !important;
+  margin-inline-start: auto !important;
+  padding-inline: 16px calc(var(--arc-floating-icon-size) + 8px) !important;
+  background-image: url("chrome://browser/skin/forward.svg") !important;
+  background-position: right center !important;
+  background-size: var(--arc-floating-icon-size) !important;
+  font-size: var(--arc-floating-row-font-size) !important;
+  color: color-mix(in srgb, currentColor 55%, transparent);
+  fill: currentColor;
+}
+
+#urlbar[arc-floating] .urlbarView-row[type="switchtab"][selected] .urlbarView-action {
+  color: inherit;
+}

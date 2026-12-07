@@ -1,0 +1,137 @@
+/* arc-firefox: pinned tabs of a space, like Arc. Used with arc-space-pins.uc.js.
+   Decision: docs/decisions/0008-space-pins.md.
+   Only in the Arc layout ([arc-sidebar], expanded vertical tabs): the space header, the divider with "Clear",
+   our "+ New Tab" row between the sections, and the "–" button and the changed dot of pinned rows. */
+
+:root {
+  --arc-pins-line: rgb(29 35 48 / 0.14);
+  --arc-pins-row-height: 36px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arc-pins-line: rgb(255 255 255 / 0.12);
+  }
+}
+
+#arc-space-header,
+#arc-pins-divider {
+  display: none;
+}
+
+:root[arc-sidebar] {
+  & #arc-space-header {
+    display: flex;
+    min-height: 30px;
+    padding: 4px 14px 2px;
+    gap: 8px;
+    color: var(--arc-text-dim);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  & .arc-space-header-icon {
+    margin: 0;
+    font-size: 14px;
+  }
+
+  & .arc-space-header-name {
+    flex: 1;
+    margin: 0;
+  }
+
+  & #arc-pins-divider {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 6px 0;
+  }
+
+  & #arc-pins-rule {
+    min-height: 18px;
+    padding-inline: 8px 2px;
+    gap: 6px;
+  }
+
+  & #arc-pins-line {
+    height: 1px;
+    background: var(--arc-pins-line);
+  }
+
+  & #arc-pins-clear {
+    appearance: none;
+    margin: 0;
+    padding: 0 4px;
+    min-height: 16px;
+    border-radius: 4px;
+    color: var(--arc-text-dim);
+    font-size: 11px;
+
+    & .toolbarbutton-text {
+      margin: 0;
+      padding: 0;
+    }
+
+    &:hover {
+      background: var(--arc-row-hover);
+      color: var(--arc-text);
+    }
+  }
+
+  & #arc-pins-newtab {
+    appearance: none;
+    min-height: var(--arc-pins-row-height);
+    margin: 0;
+    padding-inline: 10px;
+    gap: 8px;
+    border-radius: var(--arc-row-radius);
+    color: var(--arc-text-dim);
+    list-style-image: url("chrome://global/skin/icons/plus.svg");
+    -moz-context-properties: fill;
+    fill: currentColor;
+
+    & .toolbarbutton-icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    & .toolbarbutton-text {
+      margin: 0;
+      padding: 0;
+      text-align: start;
+    }
+
+    &:hover {
+      background: var(--arc-row-hover);
+      color: var(--arc-text);
+    }
+  }
+
+  /* Our "+ New Tab" is between the sections. The Firefox one at the end of the list goes. */
+  & #vertical-tabs-newtab-button,
+  & #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button {
+    display: none !important;
+  }
+
+  & #tabbrowser-arrowscrollbox .tabbrowser-tab[arc-space-pinned] {
+    /* The close button of a pinned row unloads the tab (like Cmd+W): a minus, like Arc. */
+    & .tab-close-button {
+      list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect x='4' y='7.25' width='8' height='1.5' rx='0.75' fill='context-fill'/%3E%3C/svg%3E");
+    }
+
+    /* The tab left its pinned URL: a small dot before the icon. */
+    &[arc-essential-changed] .tab-content {
+      position: relative;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset-inline-start: 9px;
+        inset-block-start: calc(50% - 2px);
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--arc-essential-dot, currentColor);
+      }
+    }
+  }
+}

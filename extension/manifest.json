@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Arc Command Bar",
+  "version": "0.1.0",
+  "description": "Keyboard command bar: fuzzy search over open tabs and history, switch, open, search, close.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "command-bar@arc-firefox",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "permissions": ["tabs", "history", "search"],
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "action": {
+    "default_title": "Command bar",
+    "default_popup": "popup/popup.html",
+    "default_icon": "icons/icon.svg"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      },
+      "description": "Open the command bar"
+    }
+  }
+}

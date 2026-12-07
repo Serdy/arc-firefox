@@ -1,0 +1,10 @@
+.ff-profile/
+.ff-state.json
+shots/
+__pycache__/
+*.pyc
+.DS_Store
+dist/
+node_modules/
+.ff-app/
+.ff-profiles/

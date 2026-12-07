@@ -1,0 +1,187 @@
+/* arc-firefox: split view look. Used with arc-split-view.uc.js. Decision: docs/decisions/0012-split-view.md.
+   Firefox draws the split view: one <tab-split-view-wrapper> row with both tabs, two panels and a splitter.
+   This sheet gives the row the Arc row look in the Arc layout (arc-sidebar.uc.css), and the panes a gap. */
+
+:root {
+  --arc-split-gap: 6px;
+  --arc-split-divider: rgb(29 35 48 / 0.16);
+  --arc-split-pane-active: rgb(255 255 255 / 0.9);
+  --arc-split-outline: color-mix(in srgb, AccentColor 70%, transparent);
+  /* Drag to split: the target row, the page halves, a refused drop. */
+  --arc-split-drop-accent: AccentColor;
+  --arc-split-drop-fill: color-mix(in srgb, AccentColor 18%, transparent);
+  --arc-split-drop-dim: rgb(0 0 0 / 0.12);
+  --arc-split-drop-refuse: rgb(210 60 60);
+  --arc-split-drop-note-bg: rgb(255 255 255 / 0.92);
+  --arc-split-drop-note-color: rgb(29 35 48);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arc-split-divider: rgb(238 240 244 / 0.16);
+    --arc-split-pane-active: rgb(255 255 255 / 0.12);
+    --arc-split-drop-dim: rgb(0 0 0 / 0.3);
+    --arc-split-drop-refuse: rgb(240 110 110);
+    --arc-split-drop-note-bg: rgb(40 44 52 / 0.94);
+    --arc-split-drop-note-color: rgb(238 240 244);
+  }
+}
+
+/* The row: one pill for both tabs, like a tab row. */
+:root[arc-sidebar] #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper {
+  margin-inline: var(--tab-inner-inline-margin, 8px);
+  border-radius: var(--arc-row-radius);
+  background: transparent;
+  outline: none !important;
+  gap: 2px;
+
+  &:hover {
+    background: var(--arc-row-hover);
+  }
+
+  /* A Peek over a pane (arc-peek.uc.js) keeps the row selected. */
+  &:is([hasactivetab], :has(> [arc-peek-parent])) {
+    background: var(--arc-row-selected);
+    box-shadow: var(--arc-row-selected-shadow);
+  }
+
+  & .tabbrowser-tab {
+    margin-inline: 0;
+
+    & .tab-background {
+      background: transparent !important;
+      box-shadow: none !important;
+      outline: none !important;
+    }
+
+    &:hover .tab-background {
+      background: var(--arc-row-hover) !important;
+    }
+
+    /* The focused pane is a lighter half of the row. */
+    &:is([selected], [arc-peek-parent]) .tab-background {
+      background: var(--arc-split-pane-active) !important;
+    }
+  }
+
+  /* A thin line between the two halves. Firefox draws it in the icon colour. */
+  & .tabbrowser-tab:last-child > .tab-stack {
+    border-inline-start-color: var(--arc-split-divider) !important;
+  }
+}
+
+/* The panes: Arc cards with a gap. Firefox gives the focused pane its outline. */
+:root[arc-sidebar] #tabbrowser-tabpanels[splitview] {
+  & > .split-view-panel.split-view-panel-active {
+    margin: 0;
+
+    & > .browserContainer {
+      border-radius: var(--arc-card-radius);
+      box-shadow: var(--arc-card-shadow);
+    }
+  }
+
+  & > .split-view-splitter {
+    width: var(--arc-split-gap);
+    margin-inline: 0;
+  }
+}
+
+/* Drag to split, sidebar (arc-split-view.uc.js): the row under a held tab gets an accent outline and a split icon
+   in the middle. The dragged row (over it) shrinks to the right half: the split view that the drop makes. */
+:root[arc-sidebar] #tabbrowser-tabs[orient="vertical"] {
+  & .tabbrowser-tab[arc-split-source="split"] {
+    margin-inline-start: calc(50% + 2px) !important;
+    width: calc(50% - 2px) !important;
+    transition: margin-inline-start 0.12s ease, width 0.12s ease;
+  }
+
+  /* Over a split view, the dragged row is transparent: the refused outline shows through it. */
+  & .tabbrowser-tab[arc-split-source="full"] {
+    opacity: 0.45;
+  }
+
+  & .tabbrowser-tab[arc-split-target] > .tab-stack {
+    position: relative;
+
+    & > .tab-background {
+      outline: 2px solid var(--arc-split-drop-accent) !important;
+      outline-offset: -2px;
+      background: var(--arc-split-drop-fill) !important;
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(50% - 24px);
+      width: 16px;
+      background: url("chrome://browser/skin/split-view-right-16.svg") center / 16px no-repeat;
+      -moz-context-properties: fill;
+      fill: var(--arc-split-drop-accent);
+      pointer-events: none;
+    }
+  }
+
+  /* A split view has 2 panes: no third tab. */
+  & tab-split-view-wrapper[arc-split-target="full"] {
+    outline: 2px dashed var(--arc-split-drop-refuse) !important;
+    outline-offset: -2px;
+  }
+}
+
+/* Drag to split, page: two halves over the page. The half under the pointer shows the new pane. */
+#arc-split-drop {
+  display: none;
+  position: fixed;
+  z-index: 5;
+  box-sizing: border-box;
+  padding: var(--arc-split-gap);
+  gap: var(--arc-split-gap);
+  pointer-events: auto;
+
+  &[arc-shown] {
+    display: flex;
+  }
+
+  &[arc-active] {
+    background: var(--arc-split-drop-dim);
+  }
+
+  & > .arc-split-drop-half {
+    flex: 1;
+    border-radius: var(--arc-card-radius, 10px);
+    pointer-events: none;
+    transition: background-color 120ms ease-out;
+  }
+
+  &[arc-side="left"] > .arc-split-drop-half[side="left"],
+  &[arc-side="right"] > .arc-split-drop-half[side="right"] {
+    background: var(--arc-split-drop-fill);
+    outline: 2px solid var(--arc-split-drop-accent);
+    outline-offset: -2px;
+  }
+
+  & > .arc-split-drop-note {
+    display: none;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--arc-split-drop-note-bg);
+    color: var(--arc-split-drop-note-color);
+    font: menu;
+    pointer-events: none;
+  }
+
+  &[arc-refuse] {
+    outline: 2px dashed var(--arc-split-drop-refuse);
+    outline-offset: -4px;
+
+    & > .arc-split-drop-note {
+      display: block;
+    }
+  }
+}

@@ -1,0 +1,18 @@
+/* arc-firefox: container of a space (arc-space-containers.uc.js). Decision: docs/decisions/0013-space-containers.md.
+   The space colour stays the main colour. A space with a container gets a thin ring in the container colour. */
+
+#arc-spaces-icons > .arc-space-button[arc-container] {
+  outline: 1.5px solid color-mix(in srgb, var(--arc-container-color) 80%, transparent);
+  outline-offset: -1.5px;
+}
+
+#arc-spaces-icons[compact] > .arc-space-button[arc-container]:not([active]) {
+  outline-width: 1px;
+  outline-offset: 0;
+}
+
+/* Arc layout: all tabs of a space share its container, so the Firefox container line of each tab is noise.
+   A tab in another container than its space keeps the line. Essentials compare with the active space. */
+:root[arc-sidebar] .tabbrowser-tab:not([arc-container-other]) .tab-context-line {
+  display: none;
+}

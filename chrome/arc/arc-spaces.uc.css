@@ -1,0 +1,227 @@
+/* arc-firefox: Spaces. Used with arc-spaces.uc.js. Decision: docs/decisions/0004-spaces.md.
+   The script sets --arc-space-color and [arc-space-colored] on the root for the active space.
+   The space colour tints --arc-bg of arc-sidebar.uc.css. */
+
+:root {
+  --arc-space-tint: 30%;
+  --arc-space-base: #dde3ea;
+  --arc-swatch-grey: #9aa3ae;
+  --arc-space-button-size: 28px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arc-space-tint: 24%;
+    --arc-space-base: #33363d;
+  }
+}
+
+:root[arc-space-colored] {
+  --arc-bg: color-mix(in srgb, var(--arc-space-color) var(--arc-space-tint), var(--arc-space-base));
+}
+
+/* The space row under the tab list. Only in the expanded vertical sidebar. */
+#arc-spaces-bar {
+  min-height: 40px;
+  padding: 4px 8px;
+  gap: 2px;
+  color: var(--arc-text, inherit);
+}
+
+:root:not(:has(#tabbrowser-tabs[orient="vertical"])) #arc-spaces-bar,
+sidebar-main:not([expanded]) > #arc-spaces-bar {
+  display: none;
+}
+
+/* "safe center": a row wider than the box starts at the left edge and scrolls. "+" stays outside the scroll. */
+#arc-spaces-icons {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  justify-content: safe center;
+}
+
+/* Too many spaces for the row (the script sets [compact]): the other spaces are dots, like Arc. */
+#arc-spaces-icons[compact] > .arc-space-button:not([active]) {
+  min-width: 12px;
+  width: 12px;
+  border-radius: 6px;
+
+  & .toolbarbutton-text {
+    visibility: hidden;
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(50% - 3px);
+    inset-inline-start: calc(50% - 3px);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--arc-space-dot, currentColor);
+  }
+}
+
+#arc-spaces-icons > .arc-space-button {
+  flex-shrink: 0;
+}
+
+.arc-space-button {
+  appearance: none;
+  min-width: var(--arc-space-button-size);
+  width: var(--arc-space-button-size);
+  height: var(--arc-space-button-size);
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0.55;
+  filter: grayscale(0.6);
+  position: relative;
+
+  & .toolbarbutton-text {
+    padding: 0;
+    margin: 0;
+    text-align: center;
+  }
+
+  &:hover {
+    background: var(--arc-row-hover, rgb(128 128 128 / 0.2));
+    opacity: 0.9;
+    filter: none;
+  }
+
+  &[active] {
+    opacity: 1;
+    filter: none;
+    background: var(--arc-row-selected, rgb(255 255 255 / 0.5));
+    box-shadow: var(--arc-row-selected-shadow, none);
+  }
+
+  /* A colour dot under the active icon. */
+  &[active]::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 1px;
+    inset-inline-start: calc(50% - 2px);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--arc-space-dot, currentColor);
+  }
+}
+
+#arc-spaces-add {
+  flex-shrink: 0;
+  font-size: 18px;
+  font-weight: 300;
+  opacity: 0.6;
+  filter: none;
+}
+
+/* The create and edit form. */
+#arc-space-panel {
+  --panel-padding: 12px;
+}
+
+#arc-space-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+  font: menu;
+
+  & h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  & input {
+    font: inherit;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--panel-separator-color, rgb(128 128 128 / 0.4));
+    background: var(--input-bgcolor, Field);
+    color: var(--input-color, FieldText);
+  }
+
+  & #arc-space-icon {
+    width: 2.6em;
+    text-align: center;
+    font-size: 16px;
+    padding: 4px;
+  }
+
+  & button {
+    font: inherit;
+  }
+}
+
+.arc-space-form-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.arc-space-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+
+  & button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    padding: 2px;
+    min-width: 0;
+    width: 26px;
+    height: 26px;
+    font-size: 15px;
+  }
+
+  & button:hover {
+    background: rgb(128 128 128 / 0.2);
+  }
+}
+
+.arc-space-colors button {
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  margin: 2px;
+  background: var(--swatch) !important;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+
+  &[selected] {
+    outline-color: var(--focus-outline-color, AccentColor);
+  }
+}
+
+.arc-space-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  & button {
+    padding: 4px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--panel-separator-color, rgb(128 128 128 / 0.4));
+    background: var(--button-background-color, ButtonFace);
+    color: inherit;
+  }
+
+  & button.primary {
+    background: var(--color-accent-primary, AccentColor);
+    color: var(--button-text-color-primary, AccentColorText);
+    border-color: transparent;
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "manifest_version": 2,
+  "name": "command-probe",
+  "version": "1.0",
+  "description": "Harness fixture: counts extension command events.",
+  "browser_specific_settings": { "gecko": { "id": "command-probe@arc-firefox" } },
+  "background": { "scripts": ["background.js"] },
+  "commands": {
+    "probe": {
+      "suggested_key": { "default": "Alt+Shift+Y" },
+      "description": "Probe command"
+    }
+  }
+}

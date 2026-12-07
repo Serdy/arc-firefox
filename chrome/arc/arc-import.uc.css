@@ -1,0 +1,120 @@
+/* arc-firefox: the "Import from Arc…" dialog (arc-import.uc.js). Decision: docs/decisions/0005-arc-import.md. */
+
+#arc-import-dialog {
+  width: 460px;
+  max-width: calc(100vw - 32px);
+  padding: 20px;
+  border: none;
+  border-radius: 12px;
+  background: var(--arrowpanel-background, Canvas);
+  color: var(--arrowpanel-color, CanvasText);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 12px 40px rgb(0 0 0 / 0.3);
+  font: menu;
+  font-size: 13px;
+
+  &::backdrop {
+    background: rgb(0 0 0 / 0.3);
+  }
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  & h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  & p {
+    margin: 0;
+  }
+
+  & input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--panel-separator-color, rgb(128 128 128 / 0.4));
+    background: var(--input-bgcolor, Field);
+    color: var(--input-color, FieldText);
+  }
+
+  & button {
+    font: inherit;
+    padding: 4px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--panel-separator-color, rgb(128 128 128 / 0.4));
+    background: var(--button-background-color, ButtonFace);
+    color: inherit;
+  }
+
+  & button.primary {
+    background: var(--color-accent-primary, AccentColor);
+    color: var(--button-text-color-primary, AccentColorText);
+    border-color: transparent;
+  }
+
+  & :disabled {
+    opacity: 0.5;
+  }
+}
+
+.arc-import-hint,
+.arc-import-note {
+  opacity: 0.7;
+}
+
+.arc-import-note {
+  font-size: 12px;
+  padding-inline-start: 24px;
+}
+
+.arc-import-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgb(128 128 128 / 0.1);
+}
+
+.arc-import-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+
+  &.arc-import-sub {
+    font-weight: normal;
+    padding-inline-start: 24px;
+  }
+}
+
+.arc-import-path {
+  display: flex;
+  gap: 6px;
+  padding-inline-start: 24px;
+}
+
+#arc-import-status {
+  min-height: 1.4em;
+  white-space: pre-line;
+
+  &[data-kind="done"] {
+    color: var(--color-success-default, #2a8c4a);
+  }
+
+  &[data-kind="error"] {
+    color: var(--color-error-default, #d70022);
+  }
+}
+
+.arc-import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

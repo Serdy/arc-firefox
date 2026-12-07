@@ -1,0 +1,145 @@
+{
+  "sidebar": {
+    "containers": [
+      { "global": {} },
+      {
+        "spaces": [
+          "SPACE-WORK",
+          {
+            "id": "SPACE-WORK",
+            "title": "Work",
+            "profile": { "default": {} },
+            "containerIDs": ["pinned", "PIN-WORK", "unpinned", "UNPIN-WORK"],
+            "customInfo": {
+              "iconType": { "emoji_v2": "💼" },
+              "windowTheme": {
+                "background": {
+                  "single": {
+                    "_0": {
+                      "style": {
+                        "color": {
+                          "_0": {
+                            "blendedSingleColor": {
+                              "_0": {
+                                "color": { "red": 0.22, "green": 0.42, "blue": 0.93, "alpha": 1 },
+                                "modifiers": { "intensityFactor": 0.5 }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "SPACE-PERSONAL",
+          {
+            "id": "SPACE-PERSONAL",
+            "title": "Personal",
+            "profile": { "custom": { "_0": { "directoryBasename": "Profile 1" } } },
+            "containerIDs": ["unpinned", "UNPIN-PERSONAL", "pinned", "PIN-PERSONAL"],
+            "customInfo": {
+              "iconType": { "emoji": 127968 },
+              "windowTheme": {
+                "background": {
+                  "single": {
+                    "_0": {
+                      "style": {
+                        "color": {
+                          "_0": {
+                            "blendedGradient": {
+                              "_0": {
+                                "baseColors": [
+                                  { "red": 0.85, "green": 0.3, "blue": 0.6, "alpha": 1 },
+                                  { "red": 0.3, "green": 0.8, "blue": 0.4, "alpha": 1 }
+                                ],
+                                "overlayColors": []
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "SPACE-UNTITLED",
+          {
+            "id": "SPACE-UNTITLED",
+            "title": null,
+            "containerIDs": ["pinned", "PIN-UNTITLED", "unpinned", "UNPIN-UNTITLED"]
+          }
+        ],
+        "items": [
+          "PIN-WORK",
+          { "id": "PIN-WORK", "title": null, "parentID": null, "childrenIds": ["W1", "W-FOLDER", "W-SPLIT", "W-BAD"], "data": { "itemContainer": { "containerType": { "spaceItems": { "_0": "SPACE-WORK" } } } } },
+          "W1",
+          { "id": "W1", "title": null, "parentID": "PIN-WORK", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/work/board", "savedTitle": "Team board" } } },
+          "W-FOLDER",
+          { "id": "W-FOLDER", "title": "Docs", "parentID": "PIN-WORK", "childrenIds": ["W2", "W-DEEP"], "data": { "list": {} } },
+          "W2",
+          { "id": "W2", "title": "Handbook (renamed)", "parentID": "W-FOLDER", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/work/handbook", "savedTitle": "Handbook" } } },
+          "W-DEEP",
+          { "id": "W-DEEP", "title": "Deep", "parentID": "W-FOLDER", "childrenIds": ["W3"], "data": { "list": {} } },
+          "W3",
+          { "id": "W3", "title": null, "parentID": "W-DEEP", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/work/deep", "savedTitle": "Deep page" } } },
+          "W-SPLIT",
+          { "id": "W-SPLIT", "title": null, "parentID": "PIN-WORK", "childrenIds": ["W4", "W5"], "data": { "splitView": { "layout": "horizontal" } } },
+          "W4",
+          { "id": "W4", "title": null, "parentID": "W-SPLIT", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/work/left", "savedTitle": "Left" } } },
+          "W5",
+          { "id": "W5", "title": null, "parentID": "W-SPLIT", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/work/right", "savedTitle": "Right" } } },
+          "W-BAD",
+          { "id": "W-BAD", "title": null, "parentID": "PIN-WORK", "childrenIds": [], "data": { "tab": { "savedURL": "chrome://settings/", "savedTitle": "Settings" } } },
+          "UNPIN-WORK",
+          { "id": "UNPIN-WORK", "title": null, "parentID": null, "childrenIds": ["WU1"], "data": { "itemContainer": { "containerType": { "spaceItems": { "_0": "SPACE-WORK" } } } } },
+          "WU1",
+          { "id": "WU1", "title": null, "parentID": "UNPIN-WORK", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/work/unpinned", "savedTitle": "Unpinned tab" } } },
+          "PIN-PERSONAL",
+          { "id": "PIN-PERSONAL", "title": null, "parentID": null, "childrenIds": ["P1", "P-EMPTY"], "data": { "itemContainer": { "containerType": { "spaceItems": { "_0": "SPACE-PERSONAL" } } } } },
+          "P1",
+          { "id": "P1", "title": null, "parentID": "PIN-PERSONAL", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/personal/recipes", "savedTitle": "Recipes" } } },
+          "P-EMPTY",
+          { "id": "P-EMPTY", "title": "Empty folder", "parentID": "PIN-PERSONAL", "childrenIds": [], "data": { "list": {} } },
+          "UNPIN-PERSONAL",
+          { "id": "UNPIN-PERSONAL", "title": null, "parentID": null, "childrenIds": [], "data": { "itemContainer": { "containerType": { "spaceItems": { "_0": "SPACE-PERSONAL" } } } } },
+          "PIN-UNTITLED",
+          { "id": "PIN-UNTITLED", "title": null, "parentID": null, "data": { "itemContainer": { "containerType": { "spaceItems": { "_0": "SPACE-UNTITLED" } } } } },
+          "U1",
+          { "id": "U1", "title": null, "parentID": "PIN-UNTITLED", "data": { "tab": { "savedURL": "https://example.com/untitled/one", "savedTitle": "Untitled space tab" } } },
+          "UNPIN-UNTITLED",
+          { "id": "UNPIN-UNTITLED", "title": null, "parentID": null, "childrenIds": [], "data": { "itemContainer": { "containerType": { "spaceItems": { "_0": "SPACE-UNTITLED" } } } } },
+          "TOP-APPS",
+          { "id": "TOP-APPS", "title": null, "parentID": null, "childrenIds": ["F1", "F2", "F-FOLDER"], "data": { "itemContainer": { "containerType": { "topApps": { "_0": { "default": {} } } } } } },
+          "F1",
+          { "id": "F1", "title": null, "parentID": "TOP-APPS", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/fav/mail", "savedTitle": "Mail" } } },
+          "F2",
+          { "id": "F2", "title": "Calendar", "parentID": "TOP-APPS", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/fav/calendar", "savedTitle": "Cal" } } },
+          "F-FOLDER",
+          { "id": "F-FOLDER", "title": "More", "parentID": "TOP-APPS", "childrenIds": ["F3", "F4"], "data": { "list": {} } },
+          "F3",
+          { "id": "F3", "title": null, "parentID": "F-FOLDER", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/fav/music", "savedTitle": "Music" } } },
+          "F4",
+          { "id": "F4", "title": null, "parentID": "F-FOLDER", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/fav/mail", "savedTitle": "Mail again" } } }
+        ],
+        "topAppsContainerIDs": [{ "default": {} }, "TOP-APPS"]
+      },
+      { "littleBrowser": {} },
+      {
+        "spaces": ["LITTLE-SPACE", { "id": "LITTLE-SPACE", "title": "Little", "containerIDs": ["pinned", "LITTLE-PIN"] }],
+        "items": [
+          "LITTLE-PIN",
+          { "id": "LITTLE-PIN", "title": null, "parentID": null, "childrenIds": ["L1"], "data": { "itemContainer": {} } },
+          "L1",
+          { "id": "L1", "title": null, "parentID": "LITTLE-PIN", "childrenIds": [], "data": { "tab": { "savedURL": "https://example.com/little", "savedTitle": "Little Arc" } } }
+        ],
+        "topAppsContainerIDs": []
+      }
+    ]
+  },
+  "version": 1
+}
