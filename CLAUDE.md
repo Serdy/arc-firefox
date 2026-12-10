@@ -123,6 +123,10 @@ Playwright is not used for Firefox. It cannot load extensions or see the browser
 - **Never install into `/Applications/Firefox.app`.** Tests use `.ff-app/Firefox.app` (`ff app-copy`, `ff install-chrome`).
   The user runs `scripts/install.sh` on the real browser.
 - End-to-end: `uv run harness/floating_urlbar_test.py`. The search engine is a local mock (no Google).
+- `install.sh` without `--profile` reads `~/Library/Application Support/Firefox/profiles.ini` (Install default,
+  `compatibility.ini` when there are more installs) and asks to confirm (`--yes`). Test: `harness/install_profile_test.py`
+  (temp HOME, fake profiles.ini). Never run it against the real HOME.
+- README hero GIF: `uv run harness/hero_demo.py` (synthetic `*.example.com` pages from a local proxy; it refuses HTTPS).
 - `chrome/arc/*.sys.mjs` are shared modules (`resource://arc-firefox/<file>`). Firefox loads each once per process.
   Restart Firefox after a change; a new window does not reload them.
 

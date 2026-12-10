@@ -2,7 +2,11 @@
 # Install the arc-firefox chrome layer (autoconfig loader + chrome/arc scripts)
 # into one Firefox.app and one profile.
 #
-#   scripts/install.sh --app /path/Firefox.app --profile /path/profile [--dry-run] [--uninstall]
+#   scripts/install.sh [--app /path/Firefox.app] [--profile /path/profile] [--yes] [--dry-run] [--uninstall]
+#
+# --app      default: /Applications/Firefox.app
+# --profile  default: the default profile of that Firefox, from profiles.ini. The script asks
+#            you to confirm it (--yes: no question).
 #
 # Files it writes:
 #   <app>/Contents/Resources/config.js
@@ -15,13 +19,14 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MARKER="arc-firefox loader"
-APP=""
+APP="/Applications/Firefox.app"
 PROFILE=""
+YES=0
 DRY_RUN=0
 UNINSTALL=0
 
 usage() {
-  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -29,6 +34,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --app) APP="${2:-}"; shift 2 ;;
     --profile) PROFILE="${2:-}"; shift 2 ;;
+    --yes|-y) YES=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
     -h|--help) usage 0 ;;
@@ -46,10 +52,82 @@ run() {
   fi
 }
 
-[[ -n "$APP" && -n "$PROFILE" ]] || usage 2
+FF_DIR="$HOME/Library/Application Support/Firefox"
+INI="$FF_DIR/profiles.ini"
+
+# Print the value of KEY in each section whose name matches the glob SECTION, one per line.
+ini_values() {
+  awk -v want="$1" -v key="$2" '
+    { sub(/\r$/, "") }
+    /^\[.*\]$/ { sec = substr($0, 2, length($0) - 2); next }
+    {
+      i = index($0, "=")
+      if (i > 0 && substr($0, 1, i - 1) == key && sec ~ want) { print substr($0, i + 1) }
+    }' "$INI"
+}
+
+# Absolute path of a profile Path value. Relative paths are relative to the Firefox folder.
+profile_dir() {
+  case "$1" in
+    /*) echo "$1" ;;
+    *) echo "$FF_DIR/$1" ;;
+  esac
+}
+
+# The profile that this Firefox app last used, from <profile>/compatibility.ini.
+used_by_app() {
+  grep -q "^LastAppDir=$APP/" "$1/compatibility.ini" 2>/dev/null
+}
+
+find_profile() {
+  [[ -f "$INI" ]] || die "no $INI. Start Firefox once, or give --profile."
+  local cands=() c d matched=()
+  # Each Firefox install has an [Install<hash>] section with its default profile.
+  while IFS= read -r c; do
+    [[ -n "$c" ]] || continue
+    d="$(profile_dir "$c")"
+    [[ " ${cands[*]-} " == *" $d "* ]] || cands+=("$d")
+  done < <(ini_values '^Install' Default)
+  # Old profiles.ini files have no Install section: use the profile with Default=1.
+  if [[ ${#cands[@]} -eq 0 ]]; then
+    c="$(awk '
+      { sub(/\r$/, "") }
+      /^\[.*\]$/ { if (def && path != "") { print path; exit } prof = ($0 ~ /^\[Profile/); def = 0; path = ""; next }
+      prof && /^Default=1/ { def = 1 }
+      prof && /^Path=/ { path = substr($0, 6) }
+      END { if (def && path != "") print path }' "$INI" | head -n 1)"
+    [[ -n "$c" ]] && cands+=("$(profile_dir "$c")")
+  fi
+  if [[ ${#cands[@]} -gt 1 ]]; then
+    for d in "${cands[@]}"; do
+      if used_by_app "$d"; then matched+=("$d"); fi
+    done
+    if [[ ${#matched[@]} -eq 1 ]]; then
+      cands=("${matched[@]}")
+    else
+      echo "install.sh: $INI has more than one Firefox install. Default profiles:" >&2
+      printf '  %s\n' "${cands[@]}" >&2
+      die "give the profile with --profile (about:profiles shows the Root Directory)."
+    fi
+  fi
+  [[ ${#cands[@]} -eq 1 ]] || die "no default profile in $INI. Give --profile."
+  PROFILE="${cands[0]}"
+}
+
 APP="${APP%/}"
-PROFILE="${PROFILE%/}"
 [[ -x "$APP/Contents/MacOS/firefox" ]] || die "not a Firefox.app: $APP"
+if [[ -z "$PROFILE" ]]; then
+  find_profile
+  echo "profile from $INI:"
+  echo "  $PROFILE"
+  if [[ $YES -eq 0 ]]; then
+    printf 'Use this profile? [y/N] '
+    answer=""
+    read -r answer || true
+    [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]] || die "stopped. Give --profile, or answer y."
+  fi
+fi
+PROFILE="${PROFILE%/}"
 [[ -d "$PROFILE" ]] || die "profile directory not found: $PROFILE"
 
 RES="$APP/Contents/Resources"

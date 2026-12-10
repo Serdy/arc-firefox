@@ -91,6 +91,7 @@ TESTS = {
     for t in [
         Test("smoke", "smoke_test.py", estimate=10),
         Test("install", "install_test.py", estimate=10),
+        Test("install_profile", "install_profile_test.py", estimate=5),
         Test("command_bar", "command_bar_test.py", estimate=30),
         Test("floating_urlbar", "floating_urlbar_test.py", estimate=100),
         Test("floating_urlbar_arc", "floating_urlbar_test.py", ["--arc-layout"], estimate=100),
@@ -125,7 +126,7 @@ CHANGE_MAP: list[tuple[str, list[str]]] = [
     ("package.json", ["command_bar"]),
     ("package-lock.json", ["command_bar"]),
     ("autoconfig/*", ["install", *CHROME_TESTS]),
-    ("scripts/install.sh", ["install", *CHROME_TESTS]),
+    ("scripts/install.sh", ["install", "install_profile", *CHROME_TESTS]),
     (
         "chrome/arc/floating-urlbar.*",
         ["floating_urlbar", "floating_urlbar_arc", "urlbar_suggest", "arc_sidebar", "split_view"],
@@ -177,6 +178,7 @@ CHANGE_MAP: list[tuple[str, list[str]]] = [
     ("chrome/arc/arc-split-view.*", ["split_view", "split_drag", "peek", "space_pins", "space_containers"]),
     ("harness/ff.py", list(TESTS)),
     ("harness/run_tests.py", ["smoke"]),
+    ("harness/hero_demo.py", []),
     ("harness/app_version.py", ["smoke"]),
     ("harness/space_menu.py", ["spaces", "arc_import", "folders", "space_containers", "space_rules"]),
     ("harness/github_mock.py", ["folders", "space_containers"]),
