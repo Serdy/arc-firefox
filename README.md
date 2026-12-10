@@ -1,32 +1,132 @@
 # arc-firefox
 
-An Arc-like Firefox without a fork.
+**Arc-like Firefox, no fork.** Stock Firefox from Mozilla, with its own updates, plus Arc features in plain scripts.
 
-The project uses three layers on top of the stock Firefox release:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.gif">
+  <img alt="Spaces, the Cmd+T box, Peek and split view in Firefox" src="docs/hero-light.gif">
+</picture>
 
-1. A WebExtension (command bar).
-2. `userChrome.css` (look).
-3. `userChrome.js` through autoconfig (Spaces, Peek, layout).
+## Features
 
-Mozilla keeps the security updates. We write all custom code and read every line.
+- **Spaces** with a colour and an icon, `Ctrl+1`…`9`. Each space can have its own Firefox container (own logins).
+- **Space rules:** links that match a rule (for example `*.example.com`) open in their space.
+- **Essentials:** a grid of site tiles at the top, in all spaces. One grid per container.
+- **Pinned tabs of a space:** they remember their URL. Old unpinned tabs close after 12 hours.
+- **Folders**, also nested, and a **GitHub live folder** with your open pull requests.
+- **Peek:** a link from an Essential or a pinned tab opens in a floating page over the current page.
+- **Split view:** two tabs side by side. Drag a tab onto another tab to split.
+- **`Cmd+T` box** in the centre of the window: tabs of the space, history, URL completion.
+- **One tab per page:** a link to a page that is already open selects its tab.
+- **Copy URL:** `Cmd+Shift+C`.
+- **Import from Arc:** spaces, pinned tabs, folders, Favourites, history.
 
-## New tab box (floating urlbar)
+## Quick start
+
+Requirements: macOS, Firefox (release) in `/Applications`, git. Tested with Firefox 161.0.1.
+
+1. Quit Firefox.
+2. Get the code and install:
+
+   ```sh
+   git clone https://github.com/Serdy/arc-firefox.git && cd arc-firefox
+   scripts/install.sh --dry-run   # show the profile and the files, change nothing
+   scripts/install.sh             # install; type y to confirm the profile
+   ```
+
+3. Start Firefox. Go to Settings → General → Browser layout and select **Vertical tabs**.
+
+The script finds the default profile of `/Applications/Firefox.app` in `profiles.ini` and asks you to confirm it.
+Use `--profile <dir>` for another profile (`about:profiles` shows the "Root Directory"), and `--app` for another Firefox.
+
+## After a Firefox update
+
+Run `scripts/install.sh` again after each Firefox update, then restart Firefox.
+
+Why: the loader (`config.js` and `defaults/pref/config-prefs.js`) is in the Firefox app bundle. Firefox reads
+autoconfig files only from there. A Firefox update replaces the app bundle and removes these files. The scripts in your
+profile (`<profile>/chrome/arc/`) stay, but nothing loads them. Firefox then starts as stock Firefox: the Arc layout and
+the features are off until you install again. Your spaces, pins and folders come back, because their data is in the
+profile.
+
+## Coming from Arc
+
+1. Install arc-firefox (see [Quick start](#quick-start)).
+2. Quit Arc. The importer reads the Arc files on this Mac (`~/Library/Application Support/Arc/`).
+3. In Firefox, select Tools → **Import from Arc…** (also in the context menu of a space icon).
+4. Select the parts: "Spaces and pinned tabs", "Also save them as bookmarks", "History". Click **Import**.
+
+You get one space per Arc space (name, emoji, nearest colour), the pinned tabs and folders of each space, Arc
+Favourites as Essentials, the history of all Arc profiles, and an optional bookmark copy. Each Arc profile other than
+the default gets a Firefox container. A second import adds only what is missing. The import reads no passwords and no
+cookies, and makes no network calls. Details: [Import from Arc](#import-from-arc).
+
+## Security
+
+**What autoconfig does.** `scripts/install.sh` puts two files into the app bundle:
+`Contents/Resources/defaults/pref/config-prefs.js` turns on Firefox autoconfig, and `Contents/Resources/config.js` is
+the loader. Firefox runs the loader at start with full browser (chrome) privileges, without a sandbox. The loader loads
+only `*.uc.css` and `*.uc.js` from `<profile>/chrome/arc/`. These scripts can do all that Firefox can do. Anyone who can
+write to your profile can already change Firefox, so this adds no new access. But read the code before you install it.
+
+**What the code does not do:**
+
+- No telemetry, no analytics, no update check, no remote code. The scripts load only local files.
+- One network call: the GitHub live folder reads `https://github.com/pulls` with your own Firefox GitHub login.
+  It stores no token, calls no other host and refuses a redirect to another host. No live folder, no call.
+- Import from Arc reads local Arc files only.
+- Firefox features keep their Firefox settings (search suggestions, Firefox telemetry, updates).
+
+**How to review.** The code is small and has no dependencies:
+
+- `autoconfig/config.js` (loader) and `autoconfig/config-prefs.js` (3 prefs).
+- `chrome/arc/*.uc.js`, `*.uc.css`, `*.sys.mjs`: one file set per feature. Each feature has a decision record in
+  `docs/decisions/`.
+- `grep -rn "fetch(" chrome/arc` shows the network code (`arc-live-folders.sys.mjs`).
+- `scripts/install.sh --dry-run` lists each file before it changes anything.
+
+**How to uninstall.**
+
+1. In Firefox, delete all spaces but one: right-click a space icon → Delete Space… → **Move Tabs**.
+   Without this step, the tabs of the other spaces stay hidden after the uninstall.
+2. Quit Firefox.
+3. Run `scripts/install.sh --uninstall`. It removes `config.js`, `config-prefs.js` and `<profile>/chrome/arc/`.
+
+The `arc.*` prefs stay in the profile. Firefox ignores them.
+
+## Known issues and limits
+
+- **macOS only.** The installer and all tests are for macOS. Windows and Linux are not tested.
+- **A Firefox update removes the loader.** Run `scripts/install.sh` again (see [After a Firefox update](#after-a-firefox-update)).
+- **Firefox internals.** The scripts use Firefox internal code, not a stable API. A Firefox release can break a
+  feature. The end-to-end tests find it; a fix can take some days.
+- **A container is not a profile.** A space with a container has its own cookies and logins. History, bookmarks,
+  saved passwords and extensions are shared. For full separation, use a separate Firefox profile.
+- **Auto-hide sidebar and a fast mouse.** When the window is not at the screen edge, a fast mouse move can go past
+  the edge strip. The sidebar then shows only after the mouse comes back into the window.
+- **Uninstall hides tabs** of other spaces. Move them first (see [Security](#security)).
+- **Essentials belong to one window.** They are Firefox pinned tabs, so each window has its own grid.
+- **Split view:** two panes only, side by side. The pane size resets after a restart.
+- **Peek** does not survive a restart. A page that handles its own link clicks can lose that click in an Essential
+  or a pinned tab (pref `arc.peek.auto` = `false` turns auto Peek off).
+- **One tab per page** can break a site that opens a tab with `window.open` and talks to it (some logins). Pref
+  `arc.tabs.dedupe` = `false` turns it off.
+- **GitHub live folder:** github.com only (no GitHub Enterprise), first result page only (25 per filter).
+- **Other extensions that hide tabs** (Simple Tab Groups, Sidebery) fight with Spaces.
+- **The app bundle changes.** The extra files break the code signature seal of `Firefox.app`. Firefox still starts.
+
+Each decision record in `docs/decisions/` has a "Costs and risks" part with more detail.
+
+## Feature details
+
+### New tab box (floating urlbar)
 
 `Cmd+T` opens the Firefox urlbar in the centre of the window, like Arc.
 It shows inline URL completion, open tabs, history and Google suggestions.
 Enter opens the result in a new tab, or switches to the open tab. Esc or a click outside closes it.
 Why chrome JS: [docs/decisions/0002-floating-urlbar.md](docs/decisions/0002-floating-urlbar.md).
 
-It needs autoconfig in the Firefox app bundle. Quit Firefox, then install:
-
-```sh
-scripts/install.sh --app /Applications/Firefox.app --profile <your profile dir> --dry-run   # show the plan
-scripts/install.sh --app /Applications/Firefox.app --profile <your profile dir>
-```
-
-Find the profile directory in `about:profiles` ("Root Directory").
-Run the script again after each Firefox update: the update removes `config.js` from the app.
-`--uninstall` removes the files. To change the key, edit `SHORTCUT` in `chrome/arc/floating-urlbar.uc.js`.
+To change the key, edit `SHORTCUT` in `chrome/arc/floating-urlbar.uc.js`.
 
 ```sh
 uv run harness/ff.py app-copy                 # test copy in .ff-app/ (never the real app)
@@ -35,7 +135,7 @@ uv run harness/floating_urlbar_test.py        # end-to-end test on the copy
 
 ![New tab box: tabs of the space and history](docs/screenshots/urlbar-suggest/01-empty.png)
 
-## Spaces
+### Spaces
 
 Groups of tabs, like Arc. The row of space icons is under the tab list (vertical tabs).
 Click an icon or press `Ctrl+1`…`Ctrl+9` to switch. `+` creates a space (name, emoji, colour).
@@ -49,7 +149,7 @@ uv run harness/spaces_test.py                 # end-to-end test on the copy
 
 ![Spaces: Work space with a purple tint](docs/screenshots/spaces/work-light.png)
 
-### A container per space
+#### A container per space
 
 Right-click a space icon → "Container" → a Firefox container or "New Container…". New tabs of that space open in
 the container, so the space has its own cookies and logins. Example: a work space does not share logins with "Home".
@@ -64,7 +164,7 @@ Why and how: [docs/decisions/0013-space-containers.md](docs/decisions/0013-space
 uv run harness/space_containers_test.py       # end-to-end test with a local web server
 ```
 
-### Space rules
+#### Space rules
 
 A URL that matches a rule opens in the space of the rule, in the container of that space. Example: links to
 `*.example.com` from Slack or mail open in "Work", other links stay in the current space.
@@ -80,7 +180,7 @@ Why and how: [docs/decisions/0015-space-rules.md](docs/decisions/0015-space-rule
 uv run harness/space_rules_test.py            # end-to-end test with a local web server
 ```
 
-### One tab per page
+#### One tab per page
 
 A link to a page that is already open selects that tab. No new tab. This applies to links from other apps
 (Slack, mail, a terminal), links in a new tab, target=_blank links and URLs in the Cmd+T box. Only the tabs of the
@@ -95,7 +195,7 @@ Why and how: [docs/decisions/0017-tab-dedup.md](docs/decisions/0017-tab-dedup.md
 uv run harness/tab_dedup_test.py              # end-to-end test with a local web server
 ```
 
-## Folders and Live Folders
+### Folders and Live Folders
 
 Folders in the tab list of each space, like Arc. A folder is a Firefox tab group with an Arc look: a folder icon or
 an emoji, the name, the tabs under it. Click the row to open or close it. Drag tabs in and out, or use
@@ -114,7 +214,7 @@ uv run harness/folders_test.py                # end-to-end test with a local Git
 
 ![Folders and a GitHub live folder](docs/screenshots/folders/live-folder.png)
 
-## Essentials
+### Essentials
 
 Arc Favourites: a grid of site tiles at the top of the sidebar, in all spaces. An Essential is a Firefox pinned tab.
 Drag a tab onto the grid, or use "Add to Essentials" in the tab context menu. Drag tiles to reorder them.
@@ -131,7 +231,7 @@ uv run harness/essentials_test.py             # end-to-end test with a local web
 
 ![Essentials grid](docs/screenshots/essentials/grid-light.png)
 
-## Pinned tabs of a space
+### Pinned tabs of a space
 
 Like Arc, each space has two sections: the space name, its pinned tabs and folders, a divider with "↓ Clear",
 "+ New Tab", then the unpinned tabs. Use "Pin Tab" / "Unpin Tab" in the tab context menu, or drag a tab across the
@@ -147,7 +247,7 @@ uv run harness/space_pins_test.py             # end-to-end test with a local web
 
 ![Pinned tabs of a space](docs/screenshots/space-pins/folder-light.png)
 
-## Peek
+### Peek
 
 A link to another site from an Essential or a pinned tab of a space opens in Peek: a floating page over the current
 page, like Arc. Shift+click opens any link in Peek. Esc, a click outside, `Cmd+W` or × closes it; the tab under it
@@ -162,7 +262,7 @@ uv run harness/peek_test.py                   # end-to-end test with two local s
 
 ![Peek over an Essential](docs/screenshots/peek/essential-light.png)
 
-## Copy URL
+### Copy URL
 
 `Cmd+Shift+C` copies the URL of the current tab, like Arc, and shows a "Copied URL" toast.
 It works in all tabs (also `about:` pages and PDFs), with the `Cmd+T` / `Cmd+L` box open, and in a Peek.
@@ -175,7 +275,7 @@ uv run harness/copy_url_test.py               # end-to-end test with a local web
 
 ![Copied URL toast](docs/screenshots/copy-url/toast-light.png)
 
-## Split view
+### Split view
 
 Two tabs side by side in one window, like Arc. It uses the Firefox split view and adds the Arc parts.
 
@@ -200,7 +300,7 @@ uv run harness/split_drag_test.py             # drag to split
 
 ![Split view](docs/screenshots/split-view/split-light.png)
 
-## Import from Arc
+### Import from Arc
 
 Tools → "Import from Arc…" (also in the context menu of a space icon). It reads the Arc files on this Mac and makes:
 
@@ -221,7 +321,7 @@ uv run harness/arc_import_test.py             # end-to-end test with synthetic A
 
 ![Import from Arc: the summary](docs/screenshots/arc-import/summary.png)
 
-## Command bar
+### Command bar
 
 A keyboard palette for tabs and history, as a WebExtension (`extension/`).
 Why an extension: [docs/decisions/0001-command-bar.md](docs/decisions/0001-command-bar.md).
@@ -251,15 +351,17 @@ Release Firefox installs only signed add-ons. `npm run sign` signs an unlisted b
 
 ![Command bar on example.com](docs/screenshots/command-bar/01-open-example.png)
 
-## Requirements
+## Development
 
-- macOS with Firefox in `/Applications/Firefox.app` (tested with 160.0.1).
+### Requirements
+
+- macOS with Firefox in `/Applications/Firefox.app` (tested with 161.0.1).
   Chrome-layer tests use a copy in `.ff-app/Firefox.app` (`ff app-copy`).
 - [uv](https://docs.astral.sh/uv/) for all Python. Scripts declare their deps inline (PEP 723).
 - geckodriver: `brew install geckodriver`.
 - Node.js and npm for the extension tooling (`web-ext` is a dev dependency).
 
-## Test harness
+### Test harness
 
 `harness/ff.py` drives the real Firefox through geckodriver and Marionette.
 It uses a throwaway profile in `.ff-profile/` and never touches your own profile.
@@ -291,6 +393,12 @@ uv run harness/run_tests.py --changed
 ```
 
 ![Harness screenshot](docs/screenshots/harness-smoke.png)
+
+Make the README hero GIF again (synthetic pages from a local proxy, no other network):
+
+```sh
+uv run harness/hero_demo.py
+```
 
 Playwright is not used. Its Firefox is a patched build, it cannot load extensions,
 and it cannot see the browser UI.
