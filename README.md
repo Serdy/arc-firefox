@@ -7,6 +7,14 @@
   <img alt="Spaces, the Cmd+T box, Peek and split view in Firefox" src="docs/hero-light.gif">
 </picture>
 
+## About this project
+
+This is an opinionated, personal project. I built it for the way I use a browser, so it copies only the Arc parts I use.
+It is not a full Arc replica, and some Arc features are not planned.
+There is no promise of support, updates or compatibility with each Firefox release. If it helps you, great.
+Issues and pull requests are welcome, but I can say no to features that do not fit my workflow.
+If you want something different, fork it: it is MIT.
+
 ## Features
 
 - **Spaces** with a colour and an icon, `Ctrl+1`…`9`. Each space can have its own Firefox container (own logins).
