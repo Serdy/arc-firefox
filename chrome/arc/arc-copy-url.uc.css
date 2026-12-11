@@ -1,59 +1,11 @@
 /* arc-firefox: the "Copied URL" toast. Used with arc-copy-url.uc.js. Decision: docs/decisions/0010-copy-url.md.
-   The script sets left/top to the bottom centre of the content area. */
-
-:root {
-  --arc-copy-toast-bg: rgb(29 35 48 / 0.92);
-  --arc-copy-toast-color: #f4f6fa;
-  --arc-copy-toast-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 6px 24px rgb(0 0 0 / 0.28);
-  --arc-copy-toast-gap: 24px;
-  --arc-copy-toast-time: 160ms;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --arc-copy-toast-bg: rgb(244 246 250 / 0.94);
-    --arc-copy-toast-color: #1d2330;
-    --arc-copy-toast-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.2), 0 6px 24px rgb(0 0 0 / 0.5);
-  }
-}
+   The pill style is in arc-toast.uc.css. The script sets left/top to the bottom centre of the content area. */
 
 #arc-copy-toast {
-  position: fixed;
-  z-index: 2147483647;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px 8px 12px;
-  border-radius: 999px;
-  background: var(--arc-copy-toast-bg);
-  color: var(--arc-copy-toast-color);
-  box-shadow: var(--arc-copy-toast-shadow);
-  font: menu;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  translate: -50% calc(-100% - var(--arc-copy-toast-gap) + 8px);
-  transition:
-    opacity var(--arc-copy-toast-time) ease-out,
-    translate var(--arc-copy-toast-time) cubic-bezier(0.2, 0.9, 0.3, 1);
+  --arc-toast-icon: url("chrome://global/skin/icons/link.svg");
+  translate: -50% calc(-100% - var(--arc-toast-gap) + 8px);
 
   &[arc-shown] {
-    opacity: 1;
-    translate: -50% calc(-100% - var(--arc-copy-toast-gap));
-  }
-}
-
-.arc-copy-toast-icon {
-  width: 16px;
-  height: 16px;
-  background-color: currentColor;
-  mask: url("chrome://global/skin/icons/link.svg") center / contain no-repeat;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #arc-copy-toast {
-    transition: none;
+    translate: -50% calc(-100% - var(--arc-toast-gap));
   }
 }
