@@ -241,6 +241,17 @@ Playwright is not used for Firefox. It cannot load extensions or see the browser
 - The test writes the macOS clipboard and puts the old text back.
 - End-to-end: `uv run harness/copy_url_test.py` (local HTTP server, no other network).
 
+## New tab toast
+
+- `chrome/arc/arc-tab-toast.uc.js` + `.uc.css`; the pill is `.arc-toast` in `arc-toast.uc.css` (shared with Copy URL).
+  Decision: `docs/decisions/0018-tab-toast.md`. Pref `arc.toast.newTab` (default true).
+- Shows for `gBrowser.addTab` with `inBackground: true` and `originPrincipal` (a link of a page: context menu, Cmd+click,
+  middle click). Not for arc* options, lazy, pinned or bulk tabs. A dedup hit (`arcTabDedup.last.how` "addTab"): "Tab Already Open".
+- Place: top right of `#tabbrowser-tabpanels`. Tests read `arcTabToast.shown` and `arcTabToast.last`.
+- A content context menu opens with real events: `synthesizeMouseEvent` mousedown, contextmenu, mouseup (button 2) on
+  the browser, then `menu.activateItem(item)`. Middle click: button 1 events.
+- End-to-end: `uv run harness/tab_toast_test.py` (local HTTP server, no other network).
+
 ## Split view
 
 - Native Firefox split view (`tab-split-view-wrapper`, 2 tabs, side by side) + `chrome/arc/arc-split-view.uc.js` / `.uc.css`.

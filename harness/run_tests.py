@@ -74,6 +74,7 @@ CHROME_TESTS = [
     "essentials_containers",
     "space_rules",
     "tab_dedup",
+    "tab_toast",
 ]
 
 
@@ -109,6 +110,7 @@ TESTS = {
         Test("essentials_containers", "essentials_containers_test.py", estimate=60),
         Test("space_rules", "space_rules_test.py", estimate=90),
         Test("tab_dedup", "tab_dedup_test.py", estimate=15),
+        Test("tab_toast", "tab_toast_test.py", estimate=20),
     ]
 }
 
@@ -156,8 +158,20 @@ CHANGE_MAP: list[tuple[str, list[str]]] = [
     ),
     (
         "chrome/arc/arc-tab-dedup.*",
-        ["tab_dedup", "space_rules", "spaces", "peek", "split_view", "space_pins", "floating_urlbar_arc"],
+        [
+            "tab_dedup",
+            "space_rules",
+            "spaces",
+            "peek",
+            "split_view",
+            "space_pins",
+            "floating_urlbar_arc",
+            "tab_toast",
+        ],
     ),
+    ("chrome/arc/arc-tab-toast.*", ["tab_toast", "tab_dedup", "space_rules"]),
+    ("chrome/arc/arc-toast.*", ["tab_toast"]),
+    ("chrome/arc/arc-copy-url.*", ["tab_toast"]),
     (
         "chrome/arc/arc-folders.*",
         [

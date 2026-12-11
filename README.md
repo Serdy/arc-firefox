@@ -27,6 +27,7 @@ If you want something different, fork it: it is MIT.
 - **`Cmd+T` box** in the centre of the window: tabs of the space, history, URL completion.
 - **One tab per page:** a link to a page that is already open selects its tab.
 - **Copy URL:** `Cmd+Shift+C`.
+- **New tab toast:** a link that opens in a background tab shows "New Tab Created".
 - **Import from Arc:** spaces, pinned tabs, folders, Favourites, history.
 
 ## Quick start
@@ -282,6 +283,21 @@ uv run harness/copy_url_test.py               # end-to-end test with a local web
 ```
 
 ![Copied URL toast](docs/screenshots/copy-url/toast-light.png)
+
+### New tab toast
+
+A link that opens in a new background tab (right-click "Open Link in New Tab", `Cmd`+click, middle click) shows a
+"New Tab Created" toast at the top right of the page, like Arc. If the page is already open in the space
+(see [One tab per page](#one-tab-per-page)), the toast says "Tab Already Open". `Cmd+T` and foreground tabs show no toast.
+Turn it off: set `arc.toast.newTab` to `false` in `about:config`.
+Why and how: [docs/decisions/0018-tab-toast.md](docs/decisions/0018-tab-toast.md).
+
+```sh
+uv run harness/tab_toast_test.py              # end-to-end test with a local web server
+```
+
+![New Tab Created toast](docs/screenshots/tab-toast/new-tab-light.png)
+![Tab Already Open toast](docs/screenshots/tab-toast/already-open-dark.png)
 
 ### Split view
 
