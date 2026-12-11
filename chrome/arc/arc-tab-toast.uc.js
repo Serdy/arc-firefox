@@ -6,12 +6,15 @@
 // - Not for Cmd+T, a foreground tab, a bookmark or history item, Peek, session restore, or tabs that our code
 //   opens (an option that starts with arc: import, live folders, Essentials).
 // - Tab dedup (0017) can use an open tab of the space in place of a new tab: the toast says "Tab Already Open".
-// - Place: the top right corner of the content area, for 1.5 s. Pref arc.toast.newTab (default true).
+// - Place: the top right corner of the content area, for 3.5 s. Pref arc.toast.newTab (default true).
+// - A click on the toast selects its tab, like Arc. Space, folder, Peek and split view code react to TabSelect.
+//   A collapsed folder (and its parent folders) expands. A closed tab: the click only hides the toast.
+// - The mouse over the toast stops the timer. It starts again when the mouse leaves.
 // - The script loads after arc-tab-dedup.uc.js (name order), so its addTab wrapper runs first.
 "use strict";
 (function arcTabToast(win) {
   const PREF = "arc.toast.newTab";
-  const TOAST_MS = 1500;
+  const TOAST_MS = 3500;
   const TEXT = { created: "New Tab Created", existing: "Tab Already Open" };
 
   const { document, gBrowser } = win;
@@ -32,17 +35,95 @@
   toast.append(icon, text);
   document.body.append(toast);
   let timer = 0;
+  // The tab that a click on the toast selects.
+  let target = null;
 
-  // kind: "created" or "existing".
-  function show(kind) {
+  function hide() {
+    win.clearTimeout(timer);
+    toast.removeAttribute("arc-shown");
+    target = null;
+  }
+
+  function startTimer() {
+    win.clearTimeout(timer);
+    timer = win.setTimeout(() => {
+      api.timeouts++;
+      // The mouse is over the toast: mouseleave starts the timer again.
+      if (!toast.matches(":hover")) {
+        hide();
+      }
+    }, api.toastMs);
+  }
+
+  // The window of an open tab, else null. Tab dedup can find a tab in another window.
+  // tab.ownerGlobal can be another wrapper of a window: compare with gBrowser.tabs.
+  function windowOf(tab) {
+    if (!tab || tab.closing || !tab.isConnected) {
+      return null;
+    }
+    for (const w of Services.wm.getEnumerator("navigator:browser")) {
+      if (!w.closed && w.gBrowser?.tabs.includes(tab)) {
+        return w;
+      }
+    }
+    return null;
+  }
+
+  // A tab in a collapsed folder: expand the folder and its parent folders (the top folder first).
+  function expandFolders(tab) {
+    const chain = [];
+    for (let g = tab.group; g; g = win.arcFolders?.parentOf?.(g) ?? null) {
+      chain.unshift(g);
+    }
+    for (const g of chain) {
+      if (g.collapsed) {
+        g.collapsed = false;
+      }
+    }
+  }
+
+  function selectTarget() {
+    const tab = target;
+    hide();
+    const w = windowOf(tab);
+    if (!w) {
+      return false;
+    }
+    expandFolders(tab);
+    w.gBrowser.selectedTab = tab;
+    if (!gBrowser.tabs.includes(tab)) {
+      // Tab dedup found the tab in another window.
+      w.focus();
+    }
+    api.clicked++;
+    return true;
+  }
+
+  // The page keeps the focus: the toast takes no focus on mousedown.
+  toast.addEventListener("mousedown", (event) => event.preventDefault());
+  toast.addEventListener("click", (event) => {
+    if (event.button === 0 && toast.hasAttribute("arc-shown")) {
+      event.preventDefault();
+      event.stopPropagation();
+      selectTarget();
+    }
+  });
+  toast.addEventListener("mouseleave", () => {
+    if (toast.hasAttribute("arc-shown")) {
+      startTimer();
+    }
+  });
+
+  // kind: "created" or "existing". tab: the tab that a click selects.
+  function show(kind, tab = null) {
     const area = document.getElementById("tabbrowser-tabpanels").getBoundingClientRect();
     toast.style.left = `${area.right}px`;
     toast.style.top = `${area.top}px`;
     toast.setAttribute("arc-kind", kind);
     text.textContent = TEXT[kind];
     toast.setAttribute("arc-shown", "");
-    win.clearTimeout(timer);
-    timer = win.setTimeout(() => toast.removeAttribute("arc-shown"), TOAST_MS);
+    target = tab;
+    startTimer();
     api.shown++;
     api.last = { kind, text: TEXT[kind] };
   }
@@ -75,9 +156,9 @@
       try {
         const reused = !!dedup && dedup.last !== before && dedup.last?.how === "addTab";
         if (reused) {
-          show("existing");
+          show("existing", tab);
         } else if (!tab.selected) {
-          show("created");
+          show("created", tab);
         }
       } catch (e) {
         win.console.error("arc tab toast: show", e);
@@ -88,11 +169,19 @@
 
   const api = {
     show,
+    hide,
+    select: selectTarget,
+    restartTimer: startTimer,
+    get target() {
+      return target;
+    },
     toast,
     toastMs: TOAST_MS,
     enabled,
     // Tests read these.
     shown: 0,
+    clicked: 0,
+    timeouts: 0,
     last: null,
   };
   win.arcTabToast = api;

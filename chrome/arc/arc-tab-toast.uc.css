@@ -1,6 +1,6 @@
 /* arc-firefox: the "New Tab Created" / "Tab Already Open" toast. Used with arc-tab-toast.uc.js.
    Decision: docs/decisions/0018-tab-toast.md. The pill style is in arc-toast.uc.css.
-   The script sets left/top to the top right corner of the content area. */
+   The script sets left/top to the top right corner of the content area. A click selects the new tab. */
 
 #arc-tab-toast {
   --arc-toast-edge: 12px;
@@ -9,6 +9,16 @@
 
   &[arc-shown] {
     translate: calc(-100% - var(--arc-toast-edge)) var(--arc-toast-edge);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  &[arc-shown]:hover {
+    background: color-mix(in srgb, var(--arc-toast-bg), var(--arc-toast-color) 14%);
+  }
+
+  &[arc-shown]:hover:active {
+    scale: 0.97;
   }
 
   &[arc-kind="existing"] {

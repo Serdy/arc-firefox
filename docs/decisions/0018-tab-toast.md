@@ -53,9 +53,27 @@ nothing. Without a toast the click gives no feedback. User decision (2026-12-11)
   and the window size.
 - The same pill as the Copy URL toast: dark in the light theme, light in the dark theme (the browser theme,
   `prefers-color-scheme` of the chrome).
-- It slides down 8 px and fades in (160 ms), stays 1.5 s, then fades out. With reduced motion: no transition.
-- A chrome element (`#arc-tab-toast`, `position: fixed`, `pointer-events: none`, `role="status"`).
+- It slides down 8 px and fades in (160 ms), stays 3.5 s, then fades out. With reduced motion: no transition.
+- A chrome element (`#arc-tab-toast`, `position: fixed`, `role="status"`). It gets mouse events only while it shows.
 - The icons are inline SVG masks in the CSS (`currentColor`).
+
+### Click and hover
+
+User feedback (2026-12-11): "The popup shows, but when I click it, nothing happens. It must stay a couple of
+seconds longer."
+
+- **A click selects the tab of the toast**, like Arc: the new tab, or the open tab for "Tab Already Open".
+  The script keeps the tab of the last toast (`arcTabToast.target`) and sets `gBrowser.selectedTab`.
+  A tab in another window (dedup scope): that window gets the focus.
+- **A closed tab:** the click only hides the toast.
+- **Folders (0006):** a tab in a collapsed folder: the folder and its parent folders expand (the top folder first).
+- **Spaces, Peek, split view:** the script only selects the tab. The `TabSelect` listeners do the rest: a tab of
+  another space switches the space, an open Peek closes, a tab in a split view shows both panes.
+- **Time:** 3.5 s (was 1.5 s). The timer does not hide the toast while the mouse is on it (`:hover`).
+  `mouseleave` starts the full timer again.
+- **Look:** pointer cursor, a lighter or darker background on hover, a small press scale.
+- **Focus:** the toast is not focusable and cancels `mousedown`, so the page keeps the focus.
+  There is no keyboard access: a toast that takes the focus would stop typing in the page.
 
 ### Load order
 
@@ -67,7 +85,11 @@ sees the options of the Firefox caller and the result of the dedup wrapper.
 `uv run harness/tab_toast_test.py` (local HTTP server, test host names via `network.dns.localDomains`, no other network):
 
 - real mouse events: Cmd+click, middle click (button 1), right-click + "Open Link in New Tab" (`activateItem`):
-  "New Tab Created" at the top right of the content area, the page stays selected; the toast goes after ~1.5 s;
+  "New Tab Created" at the top right of the content area, the page stays selected; the toast goes after ~3.5 s;
+- real mouse events on the toast: a click selects the new tab, and the open tab for "Tab Already Open";
+  a closed tab: the click hides the toast, the focus stays; a tab in a collapsed subfolder of a collapsed folder:
+  both expand; an open Peek closes; a tab in a split view: both panes show;
+- hover: pointer cursor, other background; the timer fires and the toast stays; mouse leave: a new timer hides it;
 - dedup: Cmd+click to a page that is open: no new tab, "Tab Already Open";
 - no toast: Cmd+Shift+click, target=_blank, Undo Close Tab, a plain click, the Cmd+T box with a URL (real keys),
   `arcSkipRoute` and lazy tabs, `openTrustedLinkIn` in the background (bookmark path), pref `false`;

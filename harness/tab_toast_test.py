@@ -10,7 +10,10 @@ All pages come from a local HTTP server in this process (test host names via net
 No other network. Checks, with real mouse events where possible:
 
 - Cmd+click, middle click and the context menu "Open Link in New Tab" open a background tab:
-  the toast "New Tab Created" shows at the top right of the content area, then goes after ~1.5 s;
+  the toast "New Tab Created" shows at the top right of the content area, then goes after ~3.5 s;
+- a real click on the toast selects its tab (also "Tab Already Open", a tab in collapsed folders, with an open
+  Peek, a tab in a split view); a closed tab: the click only hides the toast and the focus stays;
+- the mouse over the toast keeps it (pointer cursor, hover background); the timer starts again on mouse leave;
 - tab dedup (0017): a background link to a page that is open in the space: "Tab Already Open";
 - no toast: Cmd+Shift+click (foreground), a plain click, target=_blank, the Cmd+T box with a URL,
   Undo Close Tab, tabs that our code opens (arc* options, lazy tabs), pref arc.toast.newTab = false;
@@ -145,7 +148,41 @@ def wait_hidden() -> None:
     wait_for(
         'return document.getElementById("arc-tab-toast").hasAttribute("arc-shown") ? 0 : 1',
         "the toast goes",
-        timeout=4,
+        timeout=6,
+    )
+
+
+# Real mouse events on the toast (chrome window points). actions: "move", "click", "leave".
+TOAST_MOUSE_JS = """
+const [action] = %s;
+const toast = document.getElementById("arc-tab-toast");
+const r = toast.getBoundingClientRect();
+const b = gBrowser.selectedBrowser.getBoundingClientRect();
+const [x, y] = action === "leave" ? [b.x + 40, b.bottom - 40] : [r.x + r.width / 2, r.y + r.height / 2];
+const send = (type, o = {}) => window.synthesizeMouseEvent(type, x, y, { button: 0, ...o },
+  { isDOMEventSynthesized: false });
+send("mousemove");
+if (action === "click") { send("mousedown", { clickCount: 1 }); send("mouseup", { clickCount: 1 }); }
+await new Promise((res) => requestAnimationFrame(() => setTimeout(res, 0)));
+const cs = getComputedStyle(toast);
+return JSON.stringify({ hover: toast.matches(":hover"), cursor: cs.cursor, bg: cs.backgroundColor,
+  events: cs.pointerEvents });
+"""
+
+TARGET_JS = """
+const t = arcTabToast.target;
+return JSON.stringify(t ? { url: t.linkedBrowser.currentURI.spec, selected: t.selected } : null);
+"""
+
+
+def toast_mouse(action: str) -> dict:
+    return chrome_json(async_js(TOAST_MOUSE_JS % json.dumps([action])))
+
+
+def focused() -> str:
+    return chrome(
+        "const e = Services.focus.focusedElement; return e ? (e.id || e.localName) + ':'"
+        " + (e === gBrowser.selectedBrowser) : 'none'"
     )
 
 
@@ -242,6 +279,156 @@ def test_links(srv: Server) -> None:
     expect_none("plain click", n)
 
 
+def new_background_tab(page: str, what: str) -> None:
+    n, tabs = shown_count(), tab_count()
+    click_link("#same", "meta")
+    wait_for(f"return {ALL_TABS}.length === {tabs + 1} ? 1 : 0", f"{what}: a new tab")
+    expect_toast(what, "created", n, tabs + 1, page)
+
+
+def expect_selected(what: str, url: str) -> None:
+    st = state()
+    check(st["selected"] == url and not st["shown"], f"{what}: the click selects {url}, the toast goes: {st}")
+
+
+def test_click_and_hover(srv: Server) -> None:
+    target = srv.url("site.example", "/click")
+    page = srv.url("other.example", f"/click-links?same={target}")
+    open_page(page)
+    check(chrome("return arcTabToast.toastMs") == 3500, "the toast stays 3.5 s")
+
+    # Hover: the timer fires, the toast stays. Mouse leave: the timer starts again and the toast goes.
+    try:
+        new_background_tab(page, "hover")
+        before = toast_mouse("leave")
+        over = toast_mouse("move")
+        check(over["hover"] and over["cursor"] == "pointer", f"hover: pointer cursor: {over}")
+        check(over["bg"] != before["bg"], f"hover: other background ({before['bg']} -> {over['bg']})")
+        ff("shot", str(SHOTS / "hover-dark.png"))
+        # A short timer while the mouse is on the toast.
+        t = chrome("arcTabToast.toastMs = 300; arcTabToast.restartTimer(); return arcTabToast.timeouts")
+        wait_for(f"return arcTabToast.timeouts > {t} ? 1 : 0", "hover: the timer fires")
+        check(state()["shown"], "hover: the toast stays after its time")
+        t = chrome("arcTabToast.toastMs = 2000; return arcTabToast.timeouts")
+        toast_mouse("leave")
+        check(state()["shown"], "mouse leave: the toast stays until the new timer fires")
+        wait_for(f"return arcTabToast.timeouts > {t} ? 1 : 0", "mouse leave: the timer fires again")
+        wait_hidden()
+        check(toast_mouse("leave")["events"] == "none", "a hidden toast gets no mouse events")
+    finally:
+        chrome("arcTabToast.toastMs = 3500; return 1")
+    close_tabs(target)
+
+    # A real click on "New Tab Created" selects the new tab.
+    new_background_tab(page, "click")
+    tgt = chrome_json(TARGET_JS)
+    check(tgt == {"url": target, "selected": False}, f"click: the toast keeps the new tab: {tgt}")
+    c = chrome("return arcTabToast.clicked")
+    toast_mouse("click")
+    wait_for(f"return arcTabToast.clicked > {c} ? 1 : 0", "click: the toast reacts")
+    expect_selected("click on New Tab Created", target)
+
+    # "Tab Already Open": the click selects the open tab.
+    select(page)
+    n, tabs = shown_count(), tab_count()
+    chrome("arcTabDedup.last = null; return 1")
+    click_link("#same", "meta")
+    wait_for("return arcTabDedup.last?.how === 'addTab' ? 1 : 0", "dedup")
+    expect_toast("click: dedup", "existing", n, tabs, page)
+    toast_mouse("click")
+    wait_for(f"return arcTabToast.clicked > {c + 1} ? 1 : 0", "click: dedup toast reacts")
+    expect_selected("click on Tab Already Open", target)
+    close_tabs(target)
+    select(page)
+
+    # The tab is closed: the click only hides the toast. The focus stays on the page.
+    new_background_tab(page, "closed tab")
+    close_tabs(target)
+    chrome("gBrowser.selectedBrowser.focus(); return 1")
+    focus_before = focused()
+    n_clicked = chrome("return arcTabToast.clicked")
+    toast_mouse("click")
+    wait_hidden()
+    st = state()
+    check(
+        st["selected"] == page and chrome("return arcTabToast.clicked") == n_clicked,
+        f"closed tab: the click selects nothing: {st}",
+    )
+    check(focused() == focus_before, f"closed tab: the focus stays ({focus_before} -> {focused()})")
+
+    # A tab in a collapsed subfolder of a collapsed folder: the click expands both and selects the tab.
+    new_background_tab(page, "folder")
+    res = chrome_json(
+        f"const t = {ALL_TABS}.find((x) => x.linkedBrowser.currentURI.spec === {json.dumps(target)});"
+        " const parent = arcFolders.createFolder({ name: 'Toast parent' });"
+        " const child = arcFolders.createFolder({ name: 'Toast child', tabs: [t] });"
+        " arcFolders.setParent(child, parent); child.collapsed = true; parent.collapsed = true;"
+        " return JSON.stringify({ parent: parent.id, child: child.id, inChild: t.group === child,"
+        " collapsed: parent.collapsed && child.collapsed })"
+    )
+    check(res["inChild"] and res["collapsed"], f"folder: the tab is in collapsed folders: {res}")
+    toast_mouse("click")
+    wait_for(
+        f"return gBrowser.selectedBrowser.currentURI.spec === {json.dumps(target)} ? 1 : 0", "folder: select"
+    )
+    groups = chrome_json(
+        "return JSON.stringify(Object.fromEntries(gBrowser.tabGroups.map((g) => [g.id, g.collapsed])))"
+    )
+    check(
+        groups.get(res["parent"]) is False and groups.get(res["child"]) is False,
+        f"folder: both folders expand: {groups}",
+    )
+    expect_selected("click, tab in a collapsed folder", target)
+    chrome(
+        f"for (const id of {json.dumps([res['child'], res['parent']])})"
+        " { const g = arcFolders.getGroup(id);"
+        " if (g) gBrowser.removeTabGroup(g, { animate: false }); } return 1"
+    )
+    select(page)
+
+    # An open Peek: the click closes the Peek and selects the tab.
+    new_background_tab(page, "peek")
+    peek_url = srv.url("site.example", "/peek")
+    chrome(f"arcPeek.open(gBrowser.selectedTab, {json.dumps(peek_url)}); return 1")
+    wait_for("const p = arcPeek.current; return p && !p.closing ? 1 : 0", "peek: open")
+    toast_mouse("click")
+    wait_for("return arcPeek.current ? 0 : 1", "peek: the click closes the Peek")
+    expect_selected("click with an open Peek", target)
+    close_tabs(target)
+    select(page)
+
+    # A tab in a split view: the click selects it and the split view shows both panes.
+    new_background_tab(page, "split view")
+    other = srv.url("site.example", "/split")
+    split = chrome_json(
+        f"const t = {ALL_TABS}.find((x) => x.linkedBrowser.currentURI.spec === {json.dumps(target)});"
+        f" const o = gBrowser.addTrustedTab({json.dumps(other)},"
+        " { arcSkipRoute: true, inBackground: true });"
+        " arcSplitView.open([o, t], { ask: false });"
+        " return JSON.stringify({ split: !!t.splitview && t.splitview === o.splitview })"
+    )
+    check(split["split"], f"split view: the tab is in a split view: {split}")
+    select(page)
+    check(state()["shown"], "split view: the toast stays")
+    toast_mouse("click")
+    wait_for(
+        f"return gBrowser.selectedBrowser.currentURI.spec === {json.dumps(target)} ? 1 : 0", "split: select"
+    )
+    panes = chrome_json(
+        f"const t = {ALL_TABS}.find((x) => x.linkedBrowser.currentURI.spec === {json.dumps(target)});"
+        " const tabs = t.splitview ? [...t.splitview.tabs] : [];"
+        " return JSON.stringify({ n: tabs.length,"
+        " active: tabs.every((x) => document.getElementById(x.linkedPanel)"
+        "?.classList.contains('split-view-panel-active')) })"
+    )
+    check(panes == {"n": 2, "active": True}, f"split view: both panes show: {panes}")
+    chrome(
+        f"for (const t of {ALL_TABS}.filter((x) => x.splitview)) gBrowser.removeTab(t, {{ animate: false }});"
+        " return 1"
+    )
+    select(page)
+
+
 def test_not_links(srv: Server) -> None:
     url = srv.url("site.example", "/typed")
     # The Cmd+T box with a typed URL (real keys): Firefox opens a foreground tab.
@@ -331,6 +518,7 @@ def main() -> None:
         check(all(f in loaded for f in need), f"loader: {loaded}")
         check(chrome("return Services.prefs.getBoolPref('arc.toast.newTab', true)"), "pref default: on")
         test_links(srv)
+        test_click_and_hover(srv)
         test_not_links(srv)
         test_pref_off(srv)
         test_arc_layout_light_and_motion(srv)

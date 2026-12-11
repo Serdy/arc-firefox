@@ -248,6 +248,9 @@ Playwright is not used for Firefox. It cannot load extensions or see the browser
 - Shows for `gBrowser.addTab` with `inBackground: true` and `originPrincipal` (a link of a page: context menu, Cmd+click,
   middle click). Not for arc* options, lazy, pinned or bulk tabs. A dedup hit (`arcTabDedup.last.how` "addTab"): "Tab Already Open".
 - Place: top right of `#tabbrowser-tabpanels`. Tests read `arcTabToast.shown` and `arcTabToast.last`.
+- A click selects the tab (`arcTabToast.target`; space, Peek and split view code react to `TabSelect`) and expands
+  its collapsed folders. Shown for 3.5 s; the timer does not hide a `:hover` toast, `mouseleave` starts it again.
+- Find the window of a tab with `Services.wm` + `gBrowser.tabs.includes(tab)`: `tab.ownerGlobal.gBrowser` can fail.
 - A content context menu opens with real events: `synthesizeMouseEvent` mousedown, contextmenu, mouseup (button 2) on
   the browser, then `menu.activateItem(item)`. Middle click: button 1 events.
 - End-to-end: `uv run harness/tab_toast_test.py` (local HTTP server, no other network).
