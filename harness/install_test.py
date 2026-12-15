@@ -14,6 +14,7 @@ A fake `cp` or `mv` in PATH fails for one file. Cases:
    and the loader runs.
 3. Normal install: all files match the repo, Firefox starts, the loader runs.
 4. --uninstall removes config-prefs.js before config.js.
+5. --check: reads only. It shows an installed, an out-of-date, a broken and a missing loader.
 
 No temp file stays after a case.
 """
@@ -84,6 +85,10 @@ def firefox_starts() -> object:
         ff("stop")
 
 
+def snapshot(paths: dict[Path, Path]) -> dict[Path, tuple[int, bytes]]:
+    return {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in paths if p.exists()}
+
+
 def main() -> None:
     if not (APP / "Contents" / "MacOS" / "firefox").exists():
         raise SystemExit(f"FAIL: {APP} not found; run `uv run harness/ff.py app-copy`")
@@ -133,6 +138,29 @@ def main() -> None:
     res = install("--uninstall", "--dry-run")
     rms = [line for line in res.stdout.splitlines() if " rm " in line]
     check("config-prefs.js" in rms[0] and rms[1].endswith("config.js"), "config-prefs.js is removed first")
+
+    print("-- 5. --check")
+    before = snapshot(sources)
+    arc = ROOT / "chrome" / "arc"
+    scripts = len([*arc.glob("*.uc.js"), *arc.glob("*.uc.css"), *arc.glob("*.sys.mjs")])
+    res = install("--check")
+    check(res.returncode == 0 and "loader:  installed" in res.stdout, "installed: exit 0, loader installed")
+    check(f"{scripts} of {scripts} installed, 0 out of date" in res.stdout, "all scripts installed")
+    check(snapshot(sources) == before, "--check changes no file")
+    script = DEST / "floating-urlbar.uc.js"
+    script.write_bytes(script.read_bytes() + b"\n// old\n")
+    res = install("--check")
+    check(res.returncode == 1 and "out of date: floating-urlbar.uc.js" in res.stdout, "an old script: exit 1")
+    config = CONFIG.read_bytes()
+    CONFIG.unlink()
+    res = install("--check")
+    broken = res.returncode == 1 and "Firefox does not start" in res.stdout
+    check(broken, "config-prefs.js without config.js: broken")
+    CONFIG.write_bytes(config)
+    install("--uninstall")
+    res = install("--check")
+    check(res.returncode == 1 and "loader:  missing" in res.stdout, "uninstalled: exit 1, loader missing")
+    check("scripts: 0 of" in res.stdout, "uninstalled: no scripts")
 
     print("PASS")
 

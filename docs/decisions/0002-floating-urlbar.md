@@ -133,8 +133,8 @@ The harness sets no urlbar pref itself.
 
 ## Costs and risks
 
-- **Autoconfig lives in the app bundle.** A Firefox update replaces the bundle and removes `config.js`.
-  Run `scripts/install.sh` again after each update. The profile files stay.
+- **Autoconfig lives in the app bundle.** An in-app Firefox update keeps `config.js`; a new `.dmg` install
+  removes it (0019). Then run `scripts/install.sh` again. The profile files stay.
 - **Autoconfig scripts run with full chrome privileges.** The loader runs only files in `<profile>/chrome/arc/`.
   Anyone who can write to the profile can already change Firefox; this adds no new access.
 - **The app signature.** Extra files in `Contents/Resources` break the bundle seal. Firefox still starts from
