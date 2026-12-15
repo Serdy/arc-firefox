@@ -2,7 +2,7 @@
 # Install the arc-firefox chrome layer (autoconfig loader + chrome/arc scripts)
 # into one Firefox.app and one profile.
 #
-#   scripts/install.sh [--app /path/Firefox.app] [--profile /path/profile] [--yes] [--dry-run] [--uninstall]
+#   scripts/install.sh [--app /path/Firefox.app] [--profile /path/profile] [--yes] [--dry-run] [--uninstall] [--check]
 #
 # --app      default: /Applications/Firefox.app
 # --profile  default: the default profile of that Firefox, from profiles.ini. The script asks
@@ -13,7 +13,10 @@
 #   <app>/Contents/Resources/defaults/pref/config-prefs.js
 #   <profile>/chrome/arc/*.uc.js, *.uc.css, *.sys.mjs
 #
-# A Firefox update replaces the app bundle and removes config.js. Run this script again after an update.
+# --check    read only: show if the loader is in the app and the scripts are in the profile.
+#            Exit 0 when all files are installed and match this repo, else 1.
+#
+# An in-app Firefox update keeps these files. A new .dmg install replaces the app and removes them.
 # Quit that Firefox before you install. Changes apply on the next start.
 set -euo pipefail
 
@@ -24,9 +27,10 @@ PROFILE=""
 YES=0
 DRY_RUN=0
 UNINSTALL=0
+CHECK=0
 
 usage() {
-  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -37,6 +41,7 @@ while [[ $# -gt 0 ]]; do
     --yes|-y) YES=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
+    --check) CHECK=1; shift ;;
     -h|--help) usage 0 ;;
     *) echo "install.sh: unknown argument: $1" >&2; usage 2 ;;
   esac
@@ -120,7 +125,7 @@ if [[ -z "$PROFILE" ]]; then
   find_profile
   echo "profile from $INI:"
   echo "  $PROFILE"
-  if [[ $YES -eq 0 ]]; then
+  if [[ $YES -eq 0 && $CHECK -eq 0 ]]; then
     printf 'Use this profile? [y/N] '
     answer=""
     read -r answer || true
@@ -134,6 +139,51 @@ RES="$APP/Contents/Resources"
 CONFIG="$RES/config.js"
 PREFS="$RES/defaults/pref/config-prefs.js"
 DEST="$PROFILE/chrome/arc"
+
+# State of one installed file: ok, missing, other (not ours) or old (differs from this repo).
+file_state() {
+  local target="$1" source="$2" mark="$3"
+  if [[ ! -f "$target" ]]; then echo missing
+  elif [[ -n "$mark" ]] && ! grep -q "$mark" "$target"; then echo other
+  elif cmp -s "$source" "$target"; then echo ok
+  else echo old
+  fi
+}
+
+if [[ $CHECK -eq 1 ]]; then
+  version="$(defaults read "$APP/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || echo unknown)"
+  echo "app:     $APP (Firefox $version)"
+  config_state="$(file_state "$CONFIG" "$ROOT/autoconfig/config.js" "$MARKER")"
+  prefs_state="$(file_state "$PREFS" "$ROOT/autoconfig/config-prefs.js" "arc-firefox")"
+  echo "  config.js:       $config_state"
+  echo "  config-prefs.js: $prefs_state"
+  if [[ $config_state == ok && $prefs_state == ok ]]; then
+    loader="installed"
+  elif [[ $config_state == missing && $prefs_state == missing ]]; then
+    loader="missing. Run scripts/install.sh."
+  elif [[ $config_state == missing ]]; then
+    loader="broken: config-prefs.js without config.js, Firefox does not start. Run scripts/install.sh."
+  elif [[ $config_state == other || $prefs_state == other ]]; then
+    loader="another autoconfig file is installed (not arc-firefox)"
+  else
+    loader="incomplete or out of date. Run scripts/install.sh."
+  fi
+  echo "loader:  $loader"
+  echo "profile: $PROFILE"
+  total=0; present=0; old=0
+  for f in "$ROOT"/chrome/arc/*.uc.js "$ROOT"/chrome/arc/*.uc.css "$ROOT"/chrome/arc/*.sys.mjs; do
+    [[ -f "$f" ]] || continue
+    total=$((total + 1))
+    case "$(file_state "$DEST/$(basename "$f")" "$f" "")" in
+      ok) present=$((present + 1)) ;;
+      old) present=$((present + 1)); old=$((old + 1)); echo "  out of date: $(basename "$f")" ;;
+      *) echo "  missing:     $(basename "$f")" ;;
+    esac
+  done
+  echo "scripts: $present of $total installed, $old out of date"
+  [[ $loader == installed && $present -eq $total && $old -eq 0 ]]
+  exit $?
+fi
 
 if [[ -f "$CONFIG" ]] && ! grep -q "$MARKER" "$CONFIG"; then
   die "$CONFIG exists and is not ours. Remove it yourself first."

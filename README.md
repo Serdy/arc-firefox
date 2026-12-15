@@ -41,6 +41,7 @@ Requirements: macOS, Firefox (release) in `/Applications`, git. Tested with Fire
    git clone https://github.com/Serdy/arc-firefox.git && cd arc-firefox
    scripts/install.sh --dry-run   # show the profile and the files, change nothing
    scripts/install.sh             # install; type y to confirm the profile
+   scripts/install.sh --check     # show what is installed, change nothing
    ```
 
 3. Start Firefox. Go to Settings → General → Browser layout and select **Vertical tabs**.
@@ -50,13 +51,19 @@ Use `--profile <dir>` for another profile (`about:profiles` shows the "Root Dire
 
 ## After a Firefox update
 
-Run `scripts/install.sh` again after each Firefox update, then restart Firefox.
+An in-app Firefox update keeps arc-firefox. You do not have to do anything.
+
+A new `.dmg` install or a reinstall of Firefox removes the loader. Then run `scripts/install.sh` again and restart
+Firefox.
+
+To see the state, run `scripts/install.sh --check`. It reads only. It shows if the loader is in the app and if the
+scripts in your profile match this repo.
 
 Why: the loader (`config.js` and `defaults/pref/config-prefs.js`) is in the Firefox app bundle. Firefox reads
-autoconfig files only from there. A Firefox update replaces the app bundle and removes these files. The scripts in your
-profile (`<profile>/chrome/arc/`) stay, but nothing loads them. Firefox then starts as stock Firefox: the Arc layout and
-the features are off until you install again. Your spaces, pins and folders come back, because their data is in the
-profile.
+autoconfig files only from there. The Firefox updater changes only the files of Firefox, so the loader stays. A new
+`.dmg` install replaces the full app, so the loader goes. The scripts in your profile (`<profile>/chrome/arc/`) stay,
+but nothing loads them. Firefox then starts as stock Firefox until you install again. Your spaces, pins and folders
+come back, because their data is in the profile. Test results: [0019](docs/decisions/0019-firefox-update-keeps-loader.md).
 
 ## Coming from Arc
 
@@ -106,7 +113,9 @@ The `arc.*` prefs stay in the profile. Firefox ignores them.
 ## Known issues and limits
 
 - **macOS only.** The installer and all tests are for macOS. Windows and Linux are not tested.
-- **A Firefox update removes the loader.** Run `scripts/install.sh` again (see [After a Firefox update](#after-a-firefox-update)).
+- **A new Firefox install removes the loader.** An in-app update keeps it. A new `.dmg` install or a reinstall
+  removes it: run `scripts/install.sh` again. `scripts/install.sh --check` shows the state
+  (see [After a Firefox update](#after-a-firefox-update)).
 - **Firefox internals.** The scripts use Firefox internal code, not a stable API. A Firefox release can break a
   feature. The end-to-end tests find it; a fix can take some days.
 - **A container is not a profile.** A space with a container has its own cookies and logins. History, bookmarks,
