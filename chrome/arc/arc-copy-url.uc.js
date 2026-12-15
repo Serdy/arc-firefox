@@ -65,10 +65,11 @@
 
   const toast = document.createElement("div");
   toast.id = "arc-copy-toast";
+  toast.className = "arc-toast";
   toast.setAttribute("role", "status");
   toast.setAttribute("aria-live", "polite");
   const toastIcon = document.createElement("span");
-  toastIcon.className = "arc-copy-toast-icon";
+  toastIcon.className = "arc-toast-icon";
   const toastText = document.createElement("span");
   toastText.textContent = TOAST_TEXT;
   toast.append(toastIcon, toastText);

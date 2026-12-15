@@ -1,0 +1,59 @@
+/* arc-firefox: the toast pill that arc-copy-url.uc.js and arc-tab-toast.uc.js share (class .arc-toast).
+   Each toast sets its place (left/top from the script, translate in its own sheet) and its icon.
+   Decisions: docs/decisions/0010-copy-url.md, docs/decisions/0018-tab-toast.md. */
+
+:root {
+  --arc-toast-bg: rgb(29 35 48 / 0.92);
+  --arc-toast-color: #f4f6fa;
+  --arc-toast-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 6px 24px rgb(0 0 0 / 0.28);
+  --arc-toast-gap: 24px;
+  --arc-toast-time: 160ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arc-toast-bg: rgb(244 246 250 / 0.94);
+    --arc-toast-color: #1d2330;
+    --arc-toast-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.2), 0 6px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+.arc-toast {
+  position: fixed;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 12px;
+  border-radius: 999px;
+  background: var(--arc-toast-bg);
+  color: var(--arc-toast-color);
+  box-shadow: var(--arc-toast-shadow);
+  font: menu;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity var(--arc-toast-time) ease-out,
+    translate var(--arc-toast-time) cubic-bezier(0.2, 0.9, 0.3, 1);
+
+  &[arc-shown] {
+    opacity: 1;
+  }
+}
+
+.arc-toast-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  mask: var(--arc-toast-icon) center / contain no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arc-toast {
+    transition: none;
+  }
+}
