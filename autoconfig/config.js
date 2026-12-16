@@ -1,7 +1,7 @@
 // arc-firefox loader. Firefox skips the first line of this file.
 //
 // Installed to Firefox.app/Contents/Resources/config.js by scripts/install.sh.
-// For each browser window, it loads <profile>/chrome/arc/*.uc.css (author sheets)
+// For each normal browser window (no popups, no mini windows), it loads <profile>/chrome/arc/*.uc.css (author sheets)
 // and then <profile>/chrome/arc/*.uc.js (in the window scope), in name order, from resource://arc-firefox/.
 // The scripts run with chrome privileges, like userChrome.js. Only the profile owner can add them.
 "use strict";
@@ -28,8 +28,22 @@
     return out.sort((a, b) => a.leafName.localeCompare(b.leafName));
   }
 
+  // Only a normal browser window gets our UI. A popup (window.open with a size, an extension popup window)
+  // has no toolbar. Firefox marks the other small windows with a root attribute.
+  // "chromehidden" does not work: Firefox 161 and later do not set it.
+  const OTHER_WINDOWS = ["popup-window", "mini-window", "taskbartab", "chromeless-window", "aswebauth"];
+  function isNormalWindow(win) {
+    const root = win.document.documentElement;
+    return (
+      win.location.href === BROWSER_URL &&
+      win.toolbar.visible &&
+      !win.browsingContext.isDocumentPiP &&
+      !OTHER_WINDOWS.some((name) => root.hasAttribute(name))
+    );
+  }
+
   function load(win) {
-    if (win.location.href !== BROWSER_URL) {
+    if (!isNormalWindow(win)) {
       return;
     }
     const dir = scriptDir();
@@ -68,6 +82,59 @@
     // Tests read this list to check what the loader did.
     win.arcLoaderFiles = loaded;
   }
+
+  // A normal window must not start with the size of a popup: it shows as a small empty panel until Firefox
+  // restores the session. Firefox puts the first saved window into the first normal window, also when the saved
+  // window is a popup (the main window closed first). The small size then stays under the maximized state.
+  // See docs/decisions/0002-floating-urlbar.md, "Start size".
+  const MIN_HEIGHT = 400;
+  const tooSmall = (height) => Number(height) > 0 && Number(height) < MIN_HEIGHT;
+
+  function forget(saved, names) {
+    const found = names.filter((name) => name in saved);
+    found.forEach((name) => delete saved[name]);
+    return found.length > 0;
+  }
+
+  // Firefox lets an observer change the saved session here. No change: Firefox uses its own copy.
+  function fixSessionSizes(subject) {
+    const state = subject.QueryInterface(Ci.nsISupportsString);
+    if (!state.data) {
+      return;
+    }
+    try {
+      const session = JSON.parse(state.data);
+      const windows = session.windows ?? [];
+      let changed = false;
+      if (windows[0]?.isPopup) {
+        changed = forget(windows[0], ["width", "height", "screenX", "screenY", "sizemode"]);
+      }
+      for (const saved of [...windows, ...(session._closedWindows ?? [])]) {
+        if (!saved.isPopup && tooSmall(saved.height)) {
+          // A maximized window keeps its position: it selects the screen.
+          const position = saved.sizemode === "maximized" ? [] : ["screenX", "screenY"];
+          changed = forget(saved, ["width", "height", ...position]) || changed;
+        }
+      }
+      if (changed) {
+        state.data = JSON.stringify(session);
+      }
+    } catch (e) {
+      Cu.reportError(e);
+    }
+  }
+
+  // The size of the first window, before the session is restored.
+  function fixFirstWindowSize() {
+    const store = Services.xulStore;
+    if (tooSmall(store.getValue(BROWSER_URL, "main-window", "height"))) {
+      store.removeValue(BROWSER_URL, "main-window", "width");
+      store.removeValue(BROWSER_URL, "main-window", "height");
+    }
+  }
+
+  Services.obs.addObserver(fixSessionSizes, "sessionstore-state-read");
+  Services.obs.addObserver(fixFirstWindowSize, "final-ui-startup");
 
   // The floating urlbar needs these sources. These are the Firefox defaults; a user-set value still wins.
   // See docs/decisions/0002-floating-urlbar.md, "Prefs".

@@ -23,9 +23,6 @@
   if (!gBrowser || !SessionStore || win.arcSpaceRules) {
     return;
   }
-  if ((document.documentElement.getAttribute("chromehidden") || "").includes("toolbar")) {
-    return;
-  }
 
   const RULES_PREF = "arc.spaces.rules";
   const SAME_TAB_PREF = "arc.spaces.rules.sameTab";

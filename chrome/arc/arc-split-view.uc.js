@@ -22,9 +22,6 @@
   if (!gBrowser || !SessionStore || win.arcSplitView) {
     return;
   }
-  if ((root.getAttribute("chromehidden") || "").includes("toolbar")) {
-    return;
-  }
 
   const IS_MAC = Services.appinfo.OS === "Darwin";
   // Arc: Ctrl+Shift+= adds a split view, Ctrl+Shift+- closes it. On Linux and Windows, Ctrl+Shift+= is a

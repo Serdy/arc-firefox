@@ -18,9 +18,6 @@
   if (!gBrowser || !SessionStore || win.arcSpaceContainers) {
     return;
   }
-  if ((document.documentElement.getAttribute("chromehidden") || "").includes("toolbar")) {
-    return;
-  }
   const { ContextualIdentityService: CIS } = ChromeUtils.importESModule(
     "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs"
   );
