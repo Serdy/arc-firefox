@@ -44,17 +44,13 @@
   }
   const { SidebarController } = win;
 
-  // Popup windows (window.open with features) hide the toolbar. They keep the Firefox layout.
-  const isPopup = () => !win.toolbar.visible || (root.getAttribute("chromehidden") || "").includes("toolbar");
-
   function layoutApplies() {
     return (
       tabs.getAttribute("orient") === "vertical" &&
       sidebarMain.hasAttribute("expanded") &&
       !sidebarMain.hidden &&
       !root.hasAttribute("inDOMFullscreen") &&
-      !root.hasAttribute("customizing") &&
-      !isPopup()
+      !root.hasAttribute("customizing")
     );
   }
 
@@ -62,10 +58,8 @@
   // instead (see below). Another path that collapses it (for example sidebar.visibility "hide-sidebar"
   // turned back, or session restore) also turns on auto-hide, and the sidebar expands again.
   // "expand-on-hover" is Firefox's own auto-hide; we leave it alone.
-  // A popup window has a collapsed sidebar. It must not turn on auto-hide (the pref is for all windows).
   function collapsedInVerticalTabs() {
     return (
-      !isPopup() &&
       tabs.getAttribute("orient") === "vertical" &&
       !sidebarMain.hasAttribute("expanded") &&
       !sidebarMain.hidden &&
@@ -89,7 +83,7 @@
 
   const watch = (el, attributeFilter) =>
     new win.MutationObserver(updateLayout).observe(el, { attributes: true, attributeFilter });
-  watch(root, ["inDOMFullscreen", "customizing", "chromehidden"]);
+  watch(root, ["inDOMFullscreen", "customizing"]);
   watch(sidebarMain, ["expanded", "hidden"]);
   watch(tabs, ["orient"]);
 

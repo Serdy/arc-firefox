@@ -13,10 +13,6 @@
   if (!gBrowser || !SessionStore || win.arcPinRestore) {
     return;
   }
-  // A popup of a page (window.open with a size) must not take the pins. Its root has no "chromehidden" attribute.
-  if (!win.toolbar.visible) {
-    return;
-  }
   const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
   if (PrivateBrowsingUtils.isWindowPrivate(win)) {
     return;

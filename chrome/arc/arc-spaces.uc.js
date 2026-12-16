@@ -28,10 +28,6 @@
   if (!gBrowser || !SessionStore || win.arcSpaces) {
     return;
   }
-  // Popup windows (window.open with features) keep all tabs visible and get no UI.
-  if ((root.getAttribute("chromehidden") || "").includes("toolbar")) {
-    return;
-  }
 
   const LIST_PREF = "arc.spaces.list";
   const TAB_KEY = "arcSpace";

@@ -89,4 +89,4 @@ By hand: a profile of Firefox 161.0 with the scripts of the version before this 
 - **Firefox internals:** `SessionStore.setWindowState`, `SessionStartup.state`, `SSWindowRestoring`, `SSWindowRestored`.
 - A change in the last 1.3 s before a crash or a kill is not in the file: a pin closed then comes back.
   A normal window close and a quit save it.
-- `chromehidden` on the root does not mark a popup in Firefox 161 and 162. Use `window.toolbar.visible`.
+- `chromehidden` on the root does not mark a popup in Firefox 161 and 162. The loader checks the window type (0002).
