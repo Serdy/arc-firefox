@@ -59,7 +59,7 @@ return JSON.stringify({
   activeAfter: arcSpaces.active(),
   peekAtOpen,
   peekLater: root.hasAttribute("arc-sidebar-peek"),
-  items: [...menu.children].map((c) => c.getAttribute("label")).filter(Boolean),
+  items: [...menu.children].filter((c) => !c.hidden).map((c) => c.getAttribute("label")).filter(Boolean),
   deleteDisabled: document.getElementById("arc-space-menu-delete").disabled,
 });
 """

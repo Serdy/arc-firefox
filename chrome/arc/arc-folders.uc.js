@@ -810,6 +810,10 @@
   });
   container.addEventListener("TabGroupRemoved", (event) => {
     const group = event.target;
+    // A second copy of an open folder closed (arc-pin-restore.uc.js): the open folder keeps its data.
+    if (!unloading && win.arcPinRestore?.groupOpen(group.id, group)) {
+      return;
+    }
     if (!unloading && !event.detail?.adopting && !SessionStore.getSavedTabGroup?.(group.id)) {
       // Subfolders of a removed folder move up one level.
       const up = metaOf(group.id).parent ?? null;

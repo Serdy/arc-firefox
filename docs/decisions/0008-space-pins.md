@@ -147,8 +147,8 @@ The import summary says "N tabs moved to the pinned section".
 ## Spaces, restart, auto-hide
 
 - Each space has its own sections. The header shows the active space. A space switch places the divider again.
-- Restart: session restore keeps the values and the order. **Space pins need "Open previous windows and tabs"**,
-  like all tabs of a space (0004). Without it Firefox restores only its pinned tabs (the Essentials).
+- Restart: session restore keeps the values and the order. Update: space pins and folders come back also without
+  "Open previous windows and tabs" and after the last window closed (0020). Unpinned tabs need that setting.
 - The auto-hide overlay (0003) shows the header, the sections and the divider: they are inside the sidebar.
 
 ## Files

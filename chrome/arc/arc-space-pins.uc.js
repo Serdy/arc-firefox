@@ -227,6 +227,8 @@
     for (const tab of gBrowser.tabs) {
       tab.toggleAttribute("arc-space-pinned", isPinned(tab) && !isKeeper(tab));
     }
+    // Save the pins (arc-pin-restore.uc.js).
+    win.arcPinRestore?.changed();
   }
 
   // Run after the current changes: migration, the section of dropped tabs, the order, the divider.
