@@ -767,10 +767,12 @@ def test_favicon_cache(srv: Server) -> None:
     )
 
 
+# `ff stop` sends SIGTERM. A normal quit saves the session and the pin store (0020), so tests do it first.
 FLUSH_JS = async_js(
     'const { TabStateFlusher } = ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/TabStateFlusher.sys.mjs");'
     ' const { SessionSaver } = ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionSaver.sys.mjs");'
-    " await TabStateFlusher.flushWindow(window); await SessionSaver.run(); return 1"
+    " await TabStateFlusher.flushWindow(window); await SessionSaver.run();"
+    " arcPinRestore.collect(); await arcPinRestore.store.save(); return 1"
 )
 
 

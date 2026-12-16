@@ -214,6 +214,18 @@ Playwright is not used for Firefox. It cannot load extensions or see the browser
 - Auto-archive: pref `arc.spaces.archiveHours` (default 12), `arc.spaces.archiveSince` (first check).
 - End-to-end: `uv run harness/space_pins_test.py` (local HTTP server, no other network).
 
+## Pin store
+
+- `chrome/arc/arc-pin-restore.uc.js` + `arc-pin-store.sys.mjs`. Decision: `docs/decisions/0020-pin-store.md`.
+- Essentials, space pins and folders are saved in `<profile>/arc-pins.jsonlz4`. A new window takes the missing ones back.
+  Firefox restores only its own pinned tabs when session restore is off, and on macOS after the last window closed.
+- Tab value `arcPinId`: a pin is open one time in all windows. Code that copies tab values is safe: a copy gets a new id.
+- **`chromehidden` does not mark a popup window in Firefox 161 and 162.** Use `window.toolbar.visible`.
+- `ff stop` is SIGTERM: it does not save the store. Use `FLUSH_JS` (`essentials_test.py`) before it, or a real quit.
+- Test a restart with a real quit: `Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit)` from a sandbox with its own
+  timers, not only `ff stop`. Test with session restore off too.
+- End-to-end: `uv run harness/pin_restore_test.py` (local HTTP server, no other network).
+
 ## Peek
 
 - `chrome/arc/arc-peek.uc.js` + `.uc.css`, actor `arc-peek-child.sys.mjs` / `arc-peek-parent.sys.mjs`. Decision: `docs/decisions/0009-peek.md`.

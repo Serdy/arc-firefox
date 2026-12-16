@@ -123,6 +123,8 @@ The `arc.*` prefs stay in the profile. Firefox ignores them.
 - **Auto-hide sidebar and a fast mouse.** When the window is not at the screen edge, a fast mouse move can go past
   the edge strip. The sidebar then shows only after the mouse comes back into the window.
 - **Uninstall hides tabs** of other spaces. Move them first (see [Security](#security)).
+- **Unpinned tabs need a Firefox setting.** Essentials, pinned tabs and folders always come back. To keep the other
+  tabs after a quit, turn on Settings → General → Startup → **Open previous windows and tabs**.
 - **Essentials belong to one window.** They are Firefox pinned tabs, so each window has its own grid.
 - **Split view:** two panes only, side by side. The pane size resets after a restart.
 - **Peek** does not survive a restart. A page that handles its own link clicks can lose that click in an Essential
