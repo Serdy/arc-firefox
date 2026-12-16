@@ -91,7 +91,6 @@
         .map(idOf),
     ]);
     others.delete("");
-    const isKeeper = (t) => SessionStore.getCustomTabValue(t, KEEPER_KEY) === "1";
     const doubleGroup = (t) => t.group && t.group.tabs.every(isNew) && groupOpen(t.group.id, t.group);
     const doubles = fresh.filter((t) => (isKeeper(t) ? doubleGroup(t) : others.has(idOf(t))));
     for (const tab of fresh) {
@@ -105,35 +104,59 @@
     return doubles.length;
   }
 
-  // A session that Firefox saved before the tabs got their ids: find the tab by its place and URL.
+  // The same pin: section, folder, space, container and pinned URL. Two windows can have the same pin with
+  // different ids (both windows restored before this script ran, or a session saved before the ids).
   const signature = (state) =>
     JSON.stringify([
       !!state.pinned,
       state.groupId ?? "",
-      state.extData?.arcSpace ?? "",
+      state.pinned ? "" : (state.extData?.arcSpace ?? ""),
       state.userContextId || 0,
       state.extData?.arcEssentialUrl || state.entries?.[0]?.url || "",
     ]);
 
   const tried = new Set();
+  // Saved ids that this window has as another tab with the same signature.
+  const merged = new Set();
   function reconcile() {
     const orphans = store.orphans();
     const saved = [...orphans, key].map((k) => store.get(k)).filter(Boolean);
     const open = new Set(store.tabs().map((t) => t.id));
-    const noId = openTabs().filter((t) => isKept(t) && !idOf(t));
+    const here = openTabs()
+      .filter(isKept)
+      .map((tab) => ({ id: idOf(tab), tab, signature: signature(tabState(tab)) }));
     const missing = [];
-    for (const state of saved.flatMap((e) => e.tabs)) {
-      const id = state.extData?.[ID_KEY];
-      if (!id || open.has(id) || tried.has(id)) {
-        continue;
+    for (const entry of saved) {
+      const idIn = (state) => state.extData?.[ID_KEY];
+      const ids = new Set(entry.tabs.map(idIn));
+      // Each entry compares with all tabs of this window. So a pin that is two times in one window stays
+      // two times, and a pin that is in two windows comes one time.
+      const free = here.filter((t) => !t.id || !ids.has(t.id));
+      for (const state of entry.tabs) {
+        const id = idIn(state);
+        if (!id || open.has(id) || tried.has(id) || merged.has(id)) {
+          continue;
+        }
+        const at = free.findIndex((t) => t.signature === signature(state));
+        if (at < 0 && store.claim(key, signature(state), id)) {
+          open.add(id);
+          continue;
+        }
+        if (at < 0) {
+          missing.push(state);
+          open.add(id);
+          here.push({ id, tab: null, signature: signature(state) });
+          continue;
+        }
+        const [same] = free.splice(at, 1);
+        if (same.id) {
+          merged.add(id);
+        } else {
+          SessionStore.setCustomTabValue(same.tab, ID_KEY, id);
+          same.id = id;
+          open.add(id);
+        }
       }
-      const at = noId.findIndex((t) => signature(tabState(t)) === signature(state));
-      if (at >= 0) {
-        SessionStore.setCustomTabValue(noId.splice(at, 1)[0], ID_KEY, id);
-      } else {
-        missing.push(state);
-      }
-      open.add(id);
     }
     if (missing.length) {
       restore(missing, saved.flatMap((e) => e.groups));
@@ -145,13 +168,66 @@
     }
     collect();
     // An orphan goes only when all its tabs are open.
-    const now = new Set(store.tabs().map((t) => t.id));
+    const now = new Set([...merged, ...store.tabs().map((t) => t.id)]);
     for (const orphan of orphans) {
       if (store.get(orphan)?.tabs.every((s) => now.has(s.extData?.[ID_KEY]))) {
         store.delete(orphan);
       }
     }
   }
+
+  // "Close Double Pins…" in the space menu: pins of this window with the same signature. The selected one
+  // stays, else the first one. A pin that is also in a folder is a double: the one in the folder stays.
+  // Closed tabs go to "Recently Closed Tabs".
+  const isKeeper = (tab) => SessionStore.getCustomTabValue(tab, KEEPER_KEY) === "1";
+  function doublePins() {
+    const pins = openTabs()
+      .filter((t) => isKept(t) && !isKeeper(t))
+      .map((tab) => ({ tab, state: tabState(tab) }))
+      .filter((p) => p.state.entries.length)
+      .sort((a, b) => !!b.state.groupId - !!a.state.groupId || b.tab.selected - a.tab.selected);
+    const seen = new Set();
+    const out = [];
+    for (const { tab, state } of pins) {
+      const anywhere = `any ${signature({ ...state, groupId: "" })}`;
+      if (seen.has(signature(state)) || (!state.groupId && seen.has(anywhere))) {
+        out.push(tab);
+      }
+      seen.add(signature(state)).add(anywhere);
+    }
+    return out;
+  }
+  function closeDoublePins() {
+    const tabs = doublePins();
+    const text = `Close ${tabs.length} double pins in all spaces? One copy of each pin stays.`;
+    if (!tabs.length || !api.ask(text)) {
+      return;
+    }
+    gBrowser.removeTabs(tabs, { animate: false });
+    // A folder needs one keeper tab (arc-folders.uc.js).
+    for (const group of gBrowser.tabGroups) {
+      for (const keeper of group.tabs.filter((t) => !t.closing && isKeeper(t)).slice(1)) {
+        gBrowser.removeTab(keeper, { animate: false, skipSessionStore: true });
+      }
+    }
+    changed();
+  }
+  win.setTimeout(() => {
+    const menu = win.document.getElementById("arc-space-menu");
+    if (!menu) {
+      return;
+    }
+    const item = win.document.createXULElement("menuitem");
+    item.id = "arc-space-menu-double-pins";
+    item.setAttribute("label", "Close Double Pins…");
+    item.addEventListener("command", closeDoublePins);
+    menu.append(item);
+    menu.addEventListener("popupshowing", (event) => {
+      if (event.target === menu) {
+        item.hidden = !doublePins().length;
+      }
+    });
+  }, 0);
 
   function restore(tabs, groups) {
     const used = new Set(tabs.map((t) => t.groupId).filter(Boolean));
@@ -210,7 +286,16 @@
     }
   });
 
-  store.open(key, { tabs: () => openTabs().map((tab) => ({ id: idOf(tab), group: tab.group?.id ?? null })) });
+  store.open(key, {
+    tabs: () => openTabs().map((tab) => ({ id: idOf(tab), group: tab.group?.id ?? null })),
+    claim(wanted, id) {
+      const tab = openTabs().find((t) => !idOf(t) && isKept(t) && signature(tabState(t)) === wanted);
+      if (tab) {
+        SessionStore.setCustomTabValue(tab, ID_KEY, id);
+      }
+      return !!tab;
+    },
+  });
   win.addEventListener(
     "unload",
     () => {
@@ -238,5 +323,17 @@
     })
     .catch((e) => win.console.error("arc pin restore:", e));
 
-  win.arcPinRestore = { key, changed, collect, reconcile, groupOpen, store, idOf };
+  const api = {
+    key,
+    changed,
+    collect,
+    reconcile,
+    groupOpen,
+    store,
+    idOf,
+    doublePins,
+    // Tests replace this.
+    ask: (text) => Services.prompt.confirm(win, "Close Double Pins", text),
+  };
+  win.arcPinRestore = api;
 })(this);

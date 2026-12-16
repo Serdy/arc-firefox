@@ -220,6 +220,7 @@ Playwright is not used for Firefox. It cannot load extensions or see the browser
 - Essentials, space pins and folders are saved in `<profile>/arc-pins.jsonlz4`. A new window takes the missing ones back.
   Firefox restores only its own pinned tabs when session restore is off, and on macOS after the last window closed.
 - Tab value `arcPinId`: a pin is open one time in all windows. Code that copies tab values is safe: a copy gets a new id.
+- The same pin in two windows can have two ids. `signature()` finds it. Test first starts with two windows too.
 - **`chromehidden` does not mark a popup window in Firefox 161 and 162.** Use `window.toolbar.visible`.
 - `ff stop` is SIGTERM: it does not save the store. Use `FLUSH_JS` (`essentials_test.py`) before it, or a real quit.
 - Test a restart with a real quit: `Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit)` from a sandbox with its own

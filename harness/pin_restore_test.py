@@ -15,6 +15,8 @@ Each case must bring all of them back, one time, in the same order:
 - close the main window while a popup window is open, close the popup, then open a new window,
 - close the last window, quit, start,
 - "Undo Close Window" and "Restore Previous Session" after that: no double pins, the unpinned tabs come back,
+- two windows with the same pins: each pin comes one time; two windows with different pins keep them,
+- "Close Double Pins…" in the space menu,
 - a pin that the user closed or unpinned does not come back; Duplicate Tab makes a second pin,
 - a private window gets no pins and does not change the store,
 - a damaged store file: Firefox starts, and the backup file gives the pins.
@@ -29,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import ff as ffcli  # noqa: E402
-from essentials_test import Server, check, chrome, chrome_json, ff, wait_for  # noqa: E402
+from essentials_test import FLUSH_JS, Server, check, chrome, chrome_json, ff, wait_for  # noqa: E402
 
 APP = ffcli.test_app()
 
@@ -104,6 +106,40 @@ return JSON.stringify([...Services.wm.getEnumerator("navigator:browser")].filter
 """
 KEYS_JS = """
 return [...Services.wm.getEnumerator("navigator:browser")].map((w) => w.arcPinRestore?.key).filter(Boolean);
+"""
+
+# A second window with the same pins and other ids, like two restored windows before 0020.
+COPY_WINDOW_JS = """
+const state = SessionStore.getWindowState(window);
+for (const t of state.windows[0].tabs) delete t.extData?.arcPinId;
+state.windows[0].tabs = state.windows[0].tabs.filter((t) => t.entries?.length);
+const w = OpenBrowserWindow();
+const fill = () => w.SessionStore.setWindowState(w, JSON.stringify(state), true);
+w.addEventListener("load", () => w.setTimeout(fill, 1500), { once: true });
+return 1;
+"""
+OTHER_PIN_JS = """
+const w = OpenBrowserWindow();
+w.addEventListener("load", () => w.setTimeout(() => w.arcSpacePins.pin([w.gBrowser.addTrustedTab(%r)]), 1500),
+  { once: true });
+return 1;
+"""
+FORGET_IDS_JS = """
+for (const w of Services.wm.getEnumerator("navigator:browser")) {
+  for (const t of w.gBrowser.tabs) SessionStore.deleteCustomTabValue(t, "arcPinId");
+}
+return 1;
+"""
+CLOSE_SECOND_JS = """
+for (const w of [...Services.wm.getEnumerator("navigator:browser")]) {
+  if (w.gBrowser.tabs.some((t) => w.arcEssentials.tabUrl(t).endsWith("/second"))) w.close();
+}
+return 1;
+"""
+COPIES_JS = """
+const keeper = (t) => SessionStore.getCustomTabValue(t, "arcFolderKeeper") === "1";
+const pins = (w) => w.gBrowser.tabs.filter((t) => (t.pinned || w.arcSpacePins.isPinned(t)) && !keeper(t));
+return JSON.stringify([...Services.wm.getEnumerator("navigator:browser")].map((w) => pins(w).length));
 """
 
 READY_JS = """
@@ -232,6 +268,77 @@ def main() -> None:
         open_today(srv)
         quit_and_start(QUIT)
         same(before, "quit again")
+
+        # Two windows with the same pins (different ids), then one window: each pin comes one time.
+        chrome(COPY_WINDOW_JS)
+        wait_for(f"return JSON.parse((() => {{ {COPIES_JS} }})()).length === 2 ? 1 : 0", "a second window")
+        ff("sleep", "1.5")
+        copies = chrome_json(COPIES_JS)
+        check(copies[0] == copies[1] > 0, f"two windows have the same number of pins: {copies}")
+        reopen(REOPEN)
+        same(before, "two windows with the same pins closed, new window")
+        chrome(COPY_WINDOW_JS)
+        wait_for(f"return JSON.parse((() => {{ {COPIES_JS} }})()).length === 2 ? 1 : 0", "a second window")
+        ff("sleep", "1.5")
+        first_start(QUIT)
+        same(before, "first start with the store, two windows with the same pins")
+        later("const all = windows(); if (all.length > 1) { all[0].BrowserCommands.tryToCloseWindow(); }")
+        ff("sleep", "1.5")
+        open_today(srv)
+        quit_and_start(QUIT)
+        same(before, "two windows, quit again")
+
+        # "Close Double Pins…": pins that are double in one window.
+        chrome(
+            "const url = arcEssentials.essentialUrl;"
+            " for (const t of gBrowser.tabs.filter((t) => arcEssentials.kept(t) && url(t)))"
+            " SessionStore.duplicateTab(window, t); return 1"
+        )
+        ff("sleep", "2")
+        chrome(
+            "const e = gBrowser.tabs.filter((t) => t.label === 'essential' || arcEssentials.tabUrl(t)"
+            ".endsWith('/essential')); e.forEach((t) => gBrowser.pinTab(t)); return 1"
+        )
+        ff("sleep", "0.6")
+        check(len(state()["essentials"]) == 2 and len(state()["spaces"][1]) == 8, "the pins are double")
+        res = chrome_json(
+            "let text = ''; arcPinRestore.ask = (t) => { text = t; return true; };"
+            " document.getElementById('arc-space-menu-double-pins').doCommand();"
+            " return JSON.stringify(text)"
+        )
+        check(res.startswith("Close 7 double pins"), f"the menu item asks first: {res}")
+        ff("sleep", "0.6")
+        after = state()
+        check(
+            [sorted(x, key=str) for x in after["spaces"]] == [sorted(x, key=str) for x in before["spaces"]]
+            and after["essentials"] == before["essentials"],
+            f"Close Double Pins: one copy of each pin stays: {after}",
+        )
+        before = state()
+
+        # Two windows with different pins, first start, session restore on: each window keeps its pins.
+        chrome(OTHER_PIN_JS % srv.url("/p/second"))
+        ff("sleep", "3.5")
+        copies = chrome_json(COPIES_JS)
+        check(sorted(copies) == [1, 7], f"the second window has its own pin: {copies}")
+        chrome(FLUSH_JS)
+        chrome(FORGET_IDS_JS)
+        first_start(QUIT, "--restore-session")
+        ff("sleep", "1")
+        copies = chrome_json(COPIES_JS)
+        check(sorted(copies) == [1, 7], f"first start, two windows: no pin moves or doubles: {copies}")
+        chrome(CLOSE_SECOND_JS)
+        ff("sleep", "1")
+        same(before, "first start, two windows")
+        open_today(srv)
+        quit_and_start(QUIT)
+        chrome(
+            "const second = gBrowser.tabs.find((t) => arcEssentials.tabUrl(t).endsWith('/second'));"
+            " gBrowser.removeTab(second); return 1"
+        )
+        ff("sleep", "0.6")
+        same(before, "the pin of the closed second window came back, then closed")
+        check(chrome("return arcPinRestore.doublePins().length") == 0, "no double pins are left")
 
         chrome("SessionStore.restoreLastSession(); return 1")
         wait_for(TODAY_JS, "Restore Previous Session brings the unpinned tab back")

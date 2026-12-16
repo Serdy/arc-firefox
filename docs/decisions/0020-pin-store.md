@@ -50,6 +50,10 @@ file. A new window takes back the saved tabs that are not open in any window.
 - **Id:** each kept tab has the tab value `arcPinId`. A pin is open one time in all windows.
   "Restore Previous Session" and "Undo Close Window" bring the unpinned tabs; the double pins close.
   Duplicate Tab gives the copy a new id.
+- **The same pin in two windows** (same section, folder, space, container and pinned URL, other ids): a window that
+  takes the pins of closed windows takes it one time. A pin that is two times in one window stays two times.
+- **"Close Double Pins…"** in the space menu closes double pins of the window after a question. It shows only when there
+  are doubles. The closed tabs go to "Recently Closed Tabs".
 - **Remove:** a pin that the user closes or unpins leaves the entry, so it does not come back.
 - **A closed second window:** its pins go to the next window that opens.
 - **First start with this version:** no file exists. The pins come from the last Firefox session. If that session has no
@@ -75,6 +79,7 @@ with `Services.startup.quit(eAttemptQuit)` (the Cmd+Q path) and closes windows w
 - the main window closes before a page popup; the popup has no pins;
 - "Restore Previous Session" and "Undo Close Window": no double pins or folders;
 - first start without a file: session restore off, on, and pins only in a closed window;
+- two windows with the same pins, and two windows with different pins; "Close Double Pins…";
 - closed and unpinned pins stay away; Duplicate Tab; a private window; a damaged file.
 
 By hand: a profile of Firefox 161.0 with the scripts of the version before this one, then 162.0.1 with this version.
