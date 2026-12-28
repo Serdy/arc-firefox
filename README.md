@@ -44,7 +44,7 @@ Requirements: macOS, Firefox (release) in `/Applications`, git. Tested with Fire
    scripts/install.sh --check     # show what is installed, change nothing
    ```
 
-3. Start Firefox. Go to Settings → General → Browser layout and select **Vertical tabs**.
+3. Start Firefox. Go to Settings → Tabs and browsing → Browser layout and select **Vertical tabs**.
 
 The script finds the default profile of `/Applications/Firefox.app` in `profiles.ini` and asks you to confirm it.
 Use `--profile <dir>` for another profile (`about:profiles` shows the "Root Directory"), and `--app` for another Firefox.
@@ -124,7 +124,7 @@ The `arc.*` prefs stay in the profile. Firefox ignores them.
   the edge strip. The sidebar then shows only after the mouse comes back into the window.
 - **Uninstall hides tabs** of other spaces. Move them first (see [Security](#security)).
 - **Unpinned tabs need a Firefox setting.** Essentials, pinned tabs and folders always come back. To keep the other
-  tabs after a quit, turn on Settings → General → Startup → **Open previous windows and tabs**.
+  tabs after a quit, turn on Settings → Home and startup → **Open previous windows and tabs**.
 - **Essentials belong to one window.** They are Firefox pinned tabs, so each window has its own grid.
 - **Split view:** two panes only, side by side. The pane size resets after a restart.
 - **Peek** does not survive a restart. A page that handles its own link clicks can lose that click in an Essential

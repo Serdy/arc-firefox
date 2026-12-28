@@ -571,7 +571,7 @@ def main() -> None:
     ff("install-chrome")
     print(ff("start"))
     try:
-        # Like the user: Settings > General > Browser layout > Vertical tabs.
+        # Like the user: Settings > Tabs and browsing > Browser layout > Vertical tabs.
         chrome('Services.prefs.setBoolPref("sidebar.verticalTabs", true); return 1')
         ff("sleep", "1")
         loaded = chrome("window.arcLoaderFiles")
