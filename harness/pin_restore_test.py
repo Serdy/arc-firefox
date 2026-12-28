@@ -16,6 +16,7 @@ Each case must bring all of them back, one time, in the same order:
 - close the last window, quit, start,
 - "Undo Close Window" and "Restore Previous Session" after that: no double pins, the unpinned tabs come back,
 - two windows with the same pins: each pin comes one time; two windows with different pins keep them,
+  also when our scripts load late in the second window (fixtures/slow-window.uc.js),
 - "Close Double Pins…" in the space menu,
 - a pin that the user closed or unpinned does not come back; Duplicate Tab makes a second pin,
 - a private window gets no pins and does not change the store,
@@ -24,6 +25,7 @@ Each case must bring all of them back, one time, in the same order:
 
 from __future__ import annotations
 
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -34,6 +36,7 @@ import ff as ffcli  # noqa: E402
 from essentials_test import FLUSH_JS, Server, check, chrome, chrome_json, ff, wait_for  # noqa: E402
 
 APP = ffcli.test_app()
+SLOW_WINDOW = Path(__file__).resolve().parent / "fixtures" / "slow-window.uc.js"
 
 SETUP_JS = """
 const base = %r;
@@ -108,22 +111,27 @@ KEYS_JS = """
 return [...Services.wm.getEnumerator("navigator:browser")].map((w) => w.arcPinRestore?.key).filter(Boolean);
 """
 
+# Call a function when the pin store of a new window is ready.
+WHEN_READY_JS = """((w, run) => {
+  const timer = setInterval(() => {
+    if (w.arcPinRestore?.store.get(w.arcPinRestore.key)) { clearInterval(timer); run(); }
+  }, 50);
+})"""
+
 # A second window with the same pins and other ids, like two restored windows before 0020.
 COPY_WINDOW_JS = """
 const state = SessionStore.getWindowState(window);
 for (const t of state.windows[0].tabs) delete t.extData?.arcPinId;
 state.windows[0].tabs = state.windows[0].tabs.filter((t) => t.entries?.length);
 const w = OpenBrowserWindow();
-const fill = () => w.SessionStore.setWindowState(w, JSON.stringify(state), true);
-w.addEventListener("load", () => w.setTimeout(fill, 1500), { once: true });
+WHEN_READY(w, () => w.SessionStore.setWindowState(w, JSON.stringify(state), true));
 return 1;
-"""
+""".replace("WHEN_READY", WHEN_READY_JS)
 OTHER_PIN_JS = """
 const w = OpenBrowserWindow();
-w.addEventListener("load", () => w.setTimeout(() => w.arcSpacePins.pin([w.gBrowser.addTrustedTab(%r)]), 1500),
-  { once: true });
+WHEN_READY(w, () => w.arcSpacePins.pin([w.gBrowser.addTrustedTab(%r)]));
 return 1;
-"""
+""".replace("WHEN_READY", WHEN_READY_JS)
 FORGET_IDS_JS = """
 for (const w of Services.wm.getEnumerator("navigator:browser")) {
   for (const t of w.gBrowser.tabs) SessionStore.deleteCustomTabValue(t, "arcPinId");
@@ -138,20 +146,45 @@ return 1;
 """
 COPIES_JS = """
 const keeper = (t) => SessionStore.getCustomTabValue(t, "arcFolderKeeper") === "1";
-const pins = (w) => w.gBrowser.tabs.filter((t) => (t.pinned || w.arcSpacePins.isPinned(t)) && !keeper(t));
+const pins = (w) => w.gBrowser.tabs.filter((t) => (t.pinned || w.arcSpacePins?.isPinned(t)) && !keeper(t));
 return JSON.stringify([...Services.wm.getEnumerator("navigator:browser")].map((w) => pins(w).length));
 """
 
+# All normal windows have our scripts, took the saved pins and saved all their pins.
 READY_JS = """
-if (!window.arcPinRestore) return 1;
-const { store, key } = arcPinRestore;
-return store.orphans().length === 0 && store.get(key) ? 1 : 0;
+const saved = (w) => {
+  const { store, key } = w.arcPinRestore ?? {};
+  const kept = w.gBrowser.tabs.filter((t) => !t.closing && (t.pinned || w.arcSpacePins?.isPinned(t)));
+  return store?.get(key)?.tabs.length === kept.length && store.orphans().length === 0;
+};
+const windows = [...Services.wm.getEnumerator("navigator:browser")].filter((w) => w.toolbar.visible);
+return windows.length && windows.every(saved) ? 1 : 0;
 """
 
 
+def poll(js: str, what: str, timeout: float = 20) -> None:
+    """Wait until `js` is true. Each try has its own session.
+
+    A session starts in the newest window. While that window opens or closes, the session or its script fails
+    ("contentBrowser is null", "Browsing context has been discarded"). wait_for() has one session only.
+    """
+    deadline = time.time() + timeout
+    error = ""
+    while time.time() < deadline:
+        try:
+            if chrome(js):
+                print(f"ok   wait: {what}")
+                return
+            error = ""
+        except (Exception, SystemExit) as e:
+            error = str(e)
+        time.sleep(0.1)
+    raise SystemExit(f"FAIL wait: {what} {error}")
+
+
 def settle() -> None:
-    """Wait until the window took the saved pins and saved its own entry."""
-    wait_for(READY_JS, "the pin store is ready", 15)
+    """Wait until the windows took the saved pins and saved their own entries."""
+    poll(READY_JS, "the pin store is ready")
     ff("sleep", "0.6")
 
 
@@ -188,6 +221,40 @@ def first_start(steps: str, *args: str) -> None:
 def window_keys() -> list[str]:
     with ffcli.session() as d, d.context(d.CONTEXT_CHROME):
         return d.execute_script(KEYS_JS)
+
+
+def wait_one_window() -> None:
+    poll("return [...Services.wm.getEnumerator('navigator:browser')].length === 1", "one window is left")
+
+
+def wait_copies(test: str, what: str) -> list[int]:
+    """Wait for the number of pins in each window: `test` is a JS condition on the sorted list `n`."""
+    poll(f"const n = JSON.parse((() => {{ {COPIES_JS} }})()).sort((a, b) => a - b); return {test}", what)
+    settle()
+    return chrome_json(COPIES_JS)
+
+
+KEEPERS_JS = """
+const keeper = (t) => SessionStore.getCustomTabValue(t, "arcFolderKeeper") === "1";
+return JSON.stringify([...Services.wm.getEnumerator("navigator:browser")].map((w) =>
+  w.gBrowser.tabGroups.map((g) => g.tabs.filter(keeper).length)));
+"""
+
+
+def slow_window(on: bool) -> None:
+    """Our scripts load late in the second window, at the next start."""
+    target = ffcli.PROFILE / "chrome" / "arc" / SLOW_WINDOW.name
+    if on:
+        shutil.copy(SLOW_WINDOW, target)
+    else:
+        target.unlink()
+
+
+def check_two_windows(what: str) -> None:
+    held = chrome("return Services.prefs.getIntPref('arc.test.heldWindows', 0)")
+    check(held == 1, f"{what}: the second window started late")
+    copies = chrome_json(COPIES_JS)
+    check(sorted(copies) == [1, 7], f"{what}: no pin moves or doubles: {copies}")
 
 
 def reopen(steps: str) -> None:
@@ -271,19 +338,18 @@ def main() -> None:
 
         # Two windows with the same pins (different ids), then one window: each pin comes one time.
         chrome(COPY_WINDOW_JS)
-        wait_for(f"return JSON.parse((() => {{ {COPIES_JS} }})()).length === 2 ? 1 : 0", "a second window")
-        ff("sleep", "1.5")
-        copies = chrome_json(COPIES_JS)
+        copies = wait_copies("n.length === 2 && n[0] === n[1]", "a second window with the same pins")
         check(copies[0] == copies[1] > 0, f"two windows have the same number of pins: {copies}")
+        keepers = chrome_json(KEEPERS_JS)
+        check(keepers == [[1, 1], [1, 1]], f"each folder of both windows has one keeper tab: {keepers}")
         reopen(REOPEN)
         same(before, "two windows with the same pins closed, new window")
         chrome(COPY_WINDOW_JS)
-        wait_for(f"return JSON.parse((() => {{ {COPIES_JS} }})()).length === 2 ? 1 : 0", "a second window")
-        ff("sleep", "1.5")
+        wait_copies("n.length === 2 && n[0] === n[1]", "a second window with the same pins")
         first_start(QUIT)
         same(before, "first start with the store, two windows with the same pins")
         later("const all = windows(); if (all.length > 1) { all[0].BrowserCommands.tryToCloseWindow(); }")
-        ff("sleep", "1.5")
+        wait_one_window()
         open_today(srv)
         quit_and_start(QUIT)
         same(before, "two windows, quit again")
@@ -316,19 +382,22 @@ def main() -> None:
         )
         before = state()
 
-        # Two windows with different pins, first start, session restore on: each window keeps its pins.
+        # Two windows with different pins, session restore on: each window keeps its pins.
+        # The first window runs our scripts before the second window has them.
         chrome(OTHER_PIN_JS % srv.url("/p/second"))
-        ff("sleep", "3.5")
-        copies = chrome_json(COPIES_JS)
+        copies = wait_copies("n.length === 2 && n[0] === 1", "a second window with one pin")
         check(sorted(copies) == [1, 7], f"the second window has its own pin: {copies}")
+        chrome(FLUSH_JS)
+        slow_window(True)
+        quit_and_start(QUIT, "--restore-session")
+        check_two_windows("two windows, session restore on")
         chrome(FLUSH_JS)
         chrome(FORGET_IDS_JS)
         first_start(QUIT, "--restore-session")
-        ff("sleep", "1")
-        copies = chrome_json(COPIES_JS)
-        check(sorted(copies) == [1, 7], f"first start, two windows: no pin moves or doubles: {copies}")
+        check_two_windows("first start, two windows")
+        slow_window(False)
         chrome(CLOSE_SECOND_JS)
-        ff("sleep", "1")
+        wait_one_window()
         same(before, "first start, two windows")
         open_today(srv)
         quit_and_start(QUIT)
@@ -352,15 +421,14 @@ def main() -> None:
         reopen(REOPEN)
         same(before, "last window closed, new window")
 
+        check(chrome(TODAY_JS) == 0, "the new window has no unpinned tab")
         chrome("SessionStore.undoCloseWindow(0); return 1")
-        wait_for(
-            "return [...Services.wm.getEnumerator('navigator:browser')].some((w) => w !== window &&"
-            " w.gBrowser.tabs.some((t) => t.linkedBrowser.currentURI.spec.endsWith('/today'))) ? 1 : 0"
-            if chrome(TODAY_JS) == 0
-            else "return 1",
+        poll(
+            "return [...Services.wm.getEnumerator('navigator:browser')].some((w) =>"
+            " w.gBrowser.tabs.some((t) => w.arcEssentials?.tabUrl(t).endsWith('/today')))",
             "Undo Close Window brings the unpinned tab back",
         )
-        ff("sleep", "1.5")
+        settle()
         ids = chrome(
             "return [...Services.wm.getEnumerator('navigator:browser')].flatMap((w) => [...w.gBrowser.tabs]"
             ".map((t) => SessionStore.getCustomTabValue(t, 'arcPinId')).filter(Boolean))"

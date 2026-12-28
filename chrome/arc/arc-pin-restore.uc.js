@@ -21,6 +21,7 @@
   const { E10SUtils } = ChromeUtils.importESModule("resource://gre/modules/E10SUtils.sys.mjs");
 
   const KEEPER_KEY = "arcFolderKeeper";
+  const PIN_KEY = "arcSpacePinned";
   const COLLECT_MS = 300;
   const key = newId();
   const container = gBrowser.tabContainer;
@@ -28,6 +29,18 @@
   const idOf = (tab) => SessionStore.getCustomTabValue(tab, ID_KEY) || "";
   const openTabs = () => gBrowser.tabs.filter((t) => !t.closing);
   const isKept = (tab) => !tab.closing && (tab.pinned || !!win.arcSpacePins?.isPinned(tab));
+
+  // Firefox restores the tabs of a window before our scripts load there (config.js: at the end of the delayed
+  // startup, after the first paint). These tabs are open too: without them, this window takes the pins of a
+  // window that starts later. Such a window can stay unpainted for a long time, so we do not wait for it.
+  const startingTabs = () =>
+    [...Services.wm.getEnumerator("navigator:browser")]
+      .filter((w) => !w.closed && w.gBrowser && !w.gBrowserInit?.delayedStartupFinished)
+      .filter((w) => !PrivateBrowsingUtils.isWindowPrivate(w))
+      .flatMap((w) => w.gBrowser.tabs.filter((t) => !t.closing));
+  const tabInfo = (tab) => ({ id: idOf(tab), group: tab.group?.id ?? null });
+  // The open tabs of all windows, or of all windows but one.
+  const allTabs = (exceptKey = null) => [...store.tabs(exceptKey), ...startingTabs().map(tabInfo)];
 
   function tabState(tab) {
     const state = trim(JSON.parse(SessionStore.getTabState(tab)));
@@ -51,7 +64,7 @@
     if (!ready || restoring) {
       return;
     }
-    const used = new Set(store.tabs(key).map((t) => t.id));
+    const used = new Set(allTabs(key).map((t) => t.id));
     const tabs = openTabs().filter(isKept);
     for (const tab of tabs) {
       if (!idOf(tab) || used.has(idOf(tab))) {
@@ -73,25 +86,31 @@
 
   // A folder (tab group) with this id is open in another element of this window, or in another window.
   const groupOpen = (id, except = null) =>
-    gBrowser.tabGroups.some((g) => g.id === id && g !== except) || store.tabs(key).some((t) => t.group === id);
+    gBrowser.tabGroups.some((g) => g.id === id && g !== except) || allTabs(key).some((t) => t.group === id);
 
   // Tabs that Firefox restored a second time close. `isNew(tab)`: only these tabs can close.
   // Firefox does not save the keeper tab of a folder (arc-folders.uc.js makes a new one), so a keeper is
-  // a double when its folder is open. Other tabs of a double folder go to the folder that is open.
+  // a double when its folder is open and no other tab stays in this copy (a folder needs its keeper).
+  // Other tabs of a double folder go to the folder that is open in this window.
   function removeDoubles(isNew) {
     const fresh = openTabs().filter(isNew);
     const others = new Set([
-      ...store.tabs(key).map((t) => t.id),
+      ...allTabs(key).map((t) => t.id),
       ...openTabs()
         .filter((t) => !isNew(t))
         .map(idOf),
     ]);
     others.delete("");
     const doubleGroup = (t) => t.group && t.group.tabs.every(isNew) && groupOpen(t.group.id, t.group);
-    const doubles = fresh.filter((t) => (isKeeper(t) ? doubleGroup(t) : others.has(idOf(t))));
+    const openHere = (group) => gBrowser.tabGroups.find((g) => g.id === group.id && g !== group);
+    const staysEmpty = (group) =>
+      !!openHere(group) || group.tabs.every((t) => t.closing || isKeeper(t) || others.has(idOf(t)));
+    const doubles = fresh.filter((t) =>
+      isKeeper(t) ? doubleGroup(t) && staysEmpty(t.group) : others.has(idOf(t))
+    );
     for (const tab of fresh) {
       if (!doubles.includes(tab) && doubleGroup(tab)) {
-        gBrowser.tabGroups.find((g) => g.id === tab.group.id && g !== tab.group)?.addTabs([tab]);
+        openHere(tab.group)?.addTabs([tab]);
       }
     }
     for (const tab of doubles) {
@@ -111,13 +130,26 @@
       state.extData?.arcEssentialUrl || state.entries?.[0]?.url || "",
     ]);
 
+  // Give the id to a tab with this signature and no id yet.
+  function claimIn(tabs, wanted, id) {
+    const tab = tabs.find((t) => !idOf(t) && signature(tabState(t)) === wanted);
+    if (tab) {
+      SessionStore.setCustomTabValue(tab, ID_KEY, id);
+    }
+    return !!tab;
+  }
+  const isStartingKept = (tab) =>
+    tab.pinned || !!tab.group || SessionStore.getCustomTabValue(tab, PIN_KEY) === "1";
+  const claimStarting = (wanted, id) => claimIn(startingTabs().filter(isStartingKept), wanted, id);
+
   const tried = new Set();
-  // Saved ids that this window has as another tab with the same signature.
+  // Saved ids that this window has as another tab with the same signature. The other windows read them too:
+  // a window that starts at the same time must not restore these pins again.
   const merged = new Set();
   function reconcile() {
     const orphans = store.orphans();
     const saved = [...orphans, key].map((k) => store.get(k)).filter(Boolean);
-    const open = new Set(store.tabs().map((t) => t.id));
+    const open = new Set(allTabs().map((t) => t.id));
     const here = openTabs()
       .filter(isKept)
       .map((tab) => ({ id: idOf(tab), tab, signature: signature(tabState(tab)) }));
@@ -134,7 +166,10 @@
           continue;
         }
         const at = free.findIndex((t) => t.signature === signature(state));
-        if (at < 0 && store.claim(key, signature(state), id)) {
+        if (at < 0 && store.merged().has(id)) {
+          continue;
+        }
+        if (at < 0 && (store.claim(key, signature(state), id) || claimStarting(signature(state), id))) {
           open.add(id);
           continue;
         }
@@ -163,8 +198,8 @@
       return;
     }
     collect();
-    // An orphan goes only when all its tabs are open.
-    const now = new Set([...merged, ...store.tabs().map((t) => t.id)]);
+    // An orphan goes only when all its tabs are open in windows that run this script.
+    const now = new Set([...store.merged(), ...store.tabs().map((t) => t.id)]);
     for (const orphan of orphans) {
       if (store.get(orphan)?.tabs.every((s) => now.has(s.extData?.[ID_KEY]))) {
         store.delete(orphan);
@@ -283,14 +318,9 @@
   });
 
   store.open(key, {
-    tabs: () => openTabs().map((tab) => ({ id: idOf(tab), group: tab.group?.id ?? null })),
-    claim(wanted, id) {
-      const tab = openTabs().find((t) => !idOf(t) && isKept(t) && signature(tabState(t)) === wanted);
-      if (tab) {
-        SessionStore.setCustomTabValue(tab, ID_KEY, id);
-      }
-      return !!tab;
-    },
+    tabs: () => openTabs().map(tabInfo),
+    merged: () => [...merged],
+    claim: (wanted, id) => claimIn(openTabs().filter(isKept), wanted, id),
   });
   win.addEventListener(
     "unload",

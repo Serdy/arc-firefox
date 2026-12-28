@@ -208,6 +208,7 @@ CHANGE_MAP: list[tuple[str, list[str]]] = [
     ("harness/suggest_mock.py", ["floating_urlbar", "floating_urlbar_arc"]),
     ("harness/fixtures/command-probe/*", ["smoke"]),
     ("harness/fixtures/arc/*", ["arc_import"]),
+    ("harness/fixtures/slow-window.uc.js", ["pin_restore"]),
     ("harness/essentials_test.py", [*ESSENTIALS_USERS, "space_rules"]),
     (
         "harness/floating_urlbar_test.py",
