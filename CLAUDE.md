@@ -11,20 +11,33 @@ An Arc-like Firefox without a fork. All repo text is in English.
 We do not patch or build Firefox. Mozilla keeps the security updates.
 We write all custom code. Other projects (Zen, command-center) are reference only.
 
-## Security rule
+## Safety rules
 
-- Use only the throwaway profile in `.ff-profile/` (gitignored).
-- Never read, write or launch the user's real Firefox profile.
-- Install into the real profile only when the user gives the command.
+- Use only the throwaway profiles (`.ff-profile/`, `.ff-profiles/`) and the app copies in `.ff-app/` (all gitignored).
+- Never write to or launch the user's real Firefox profile. Never read it without a clear OK from the user.
+- Never run `scripts/install.sh` on the real Firefox. The user runs it in their own terminal.
+- Tests use synthetic data and local servers only. No third-party network calls.
+
+## Public repo
+
+- Never commit personal data: real emails, employer names, real names, profile paths or ids, screenshots of real use.
+  This includes commit messages, PR texts and test fixtures.
+- Commit author: `Serdy <5277448+Serdy@users.noreply.github.com>`.
+
+## Workflow
+
+- One worktree and one branch per task: `../arc-firefox-<name>`, from `origin/main`. Each worktree needs its own
+  `.ff-app/` copy (`uv run harness/ff.py app-copy`).
+- The user tests the branch in the real Firefox before the merge. Then squash-merge the PR.
 
 ## Tooling
 
 - All Python runs through uv. Scripts declare deps inline (PEP 723) and run with `uv run`.
 - CLI tools run with `uvx` (for example `uvx ruff check harness/`). No venv, no `pip install`.
 - geckodriver comes from Homebrew.
-- GitHub: public repo `Serdy/arc-firefox` (MIT). The default `gh` account has push rights.
-  Owner commands (settings, rename, archive) need `GH_TOKEN=$(gh auth token -u Serdy)`.
-  Do not change the active `gh` account. The repo-local git credential helper already uses the Serdy token.
+- GitHub: public repo `Serdy/arc-firefox` (MIT). Use the default `gh` account for PRs.
+  Owner commands (settings, rename, archive) need `GH_TOKEN=$(gh auth token -u <repo owner>)`.
+  Do not change the active `gh` account. The repo-local git credential helper already uses the owner token.
 - The old history is in the archived private repo `Serdy/arc-firefox-private`. Do not push to it.
 
 ## Test harness
@@ -50,15 +63,26 @@ Run `uv run harness/smoke_test.py` after harness changes.
 - Tests call `ff.run(...)` in-process (one geckodriver, a new session per call: ~20 ms instead of ~230 ms).
 - Do not add a fixed `sleep` to a test. Wait for a condition (`wait_for` in `essentials_test.py`,
   `RESULTS`/`LOADED` in `floating_urlbar_test.py`).
+- A WebDriver session fails when it starts in a window that opens or closes. Use a new session for each try
+  (`poll` in `pin_restore_test.py`).
+- **A flaky test can be a real race in the product.** Do not only add a retry. Write a fixture that always makes the
+  race happen (example: `harness/fixtures/slow-window.uc.js`). Run the test many times before and after the fix.
+- **Tests can pass while the real browser fails.** Use the real code path (keys, clicks, a real quit) and data like in
+  a real profile: unloaded tabs, many tabs, restored sessions, slow Firefox providers.
+- When the user reports a bug that the tests do not show, do not guess. Add debug logs behind a pref (example:
+  `arc.urlbar.debug`) and ask the user for the output from the real browser.
 
 Playwright is not used for Firefox. It cannot load extensions or see the browser UI.
 
-## Findings (Firefox 160.0.1 and 161.0, geckodriver 0.37.1)
+## Findings (Firefox 160.0.1 to 162.0.1, geckodriver 0.37.1)
 
 - **Firefox updates.** Firefox in `/Applications` updates itself; `.ff-app/Firefox.app` does not. `ff start` and
   `run_tests.py` warn when the versions differ. Refresh: `uv run harness/ff.py app-copy --force` (reads `/Applications` only).
   Then run the full suite. Firefox 161 changes: `docs/decisions/0002-floating-urlbar.md`, "Firefox 161".
-
+- **An in-app update keeps the autoconfig loader. A new `.dmg` install removes it** (0019).
+  The user runs `scripts/install.sh --check` to see if a reinstall is necessary. Exit 1: files are missing or older than the repo.
+- Session restore setting in Firefox 162: Settings → Home and startup → "Open previous windows and tabs"
+  (pref `browser.startup.page` = 3).
 - **Extension shortcuts via `ff key`: they work.** `ff key <combo>` sends keys in the chrome
   context, and the extension command fires. Tested with `harness/fixtures/command-probe` (Alt+Shift+Y).
   Firefox did not need OS focus.
@@ -115,6 +139,19 @@ Playwright is not used for Firefox. It cannot load extensions or see the browser
   Session modules are at `moz-src:///browser/components/sessionstore/`.
 - `Services.search` is gone in 160. Use `SearchService` from `moz-src:///toolkit/components/search/SearchService.sys.mjs`.
   `UrlbarUtils` is not a window global; result types are in `chrome://browser/content/urlbar/UrlbarShared.mjs`.
+
+## Windows and startup
+
+- **`chromehidden` does not mark a popup window in Firefox 161 and 162.** `isNormalWindow` in `autoconfig/config.js` keeps
+  our UI out of popups and mini windows. The scripts need no check of their own. Test: `uv run harness/popup_windows_test.py`.
+- **Session restore puts a popup into the first normal window when the main window closed first**, with the popup size
+  (599x223). `autoconfig/config.js` repairs the saved sizes (0002, "Start size"). Test: `uv run harness/startup_size_test.py`.
+- **`SessionStore.promiseAllWindowsRestored` means only that the tabs are back.** Our scripts load later, at the delayed
+  startup of each window. A window has no `arc*` objects before that. A popup never gets them.
+- Code that looks at all windows must also count the windows that still start: `gBrowserInit.delayedStartupFinished` is
+  false (`startingTabs()` in `arc-pin-restore.uc.js`). Do not wait for them: a window that does not paint blocks you.
+- Two windows can start at the same time. Share what each window took, else both restore the same data (`merged` in
+  `arc-pin-restore.uc.js`).
 
 ## Floating urlbar (new tab box)
 
@@ -221,13 +258,6 @@ Playwright is not used for Firefox. It cannot load extensions or see the browser
   Firefox restores only its own pinned tabs when session restore is off, and on macOS after the last window closed.
 - Tab value `arcPinId`: a pin is open one time in all windows. Code that copies tab values is safe: a copy gets a new id.
 - The same pin in two windows can have two ids. `signature()` finds it. Test first starts with two windows too.
-- **`chromehidden` does not mark a popup window in Firefox 161 and 162.** `isNormalWindow` in `autoconfig/config.js` keeps
-  our UI out of popups and mini windows. The scripts need no check of their own. Test: `uv run harness/popup_windows_test.py`.
-- **Session restore puts a popup into the first normal window when the main window closed first**, with the popup size.
-  `autoconfig/config.js` repairs the saved sizes (0002, "Start size"). Test: `uv run harness/startup_size_test.py`.
-- **`SessionStore.promiseAllWindowsRestored` does not wait for our scripts in the other windows.** They load at the delayed
-  startup of each window. Code that looks at all windows must count windows with no `arc*` objects (`startingTabs()`).
-  To make this race always happen in a test: `harness/fixtures/slow-window.uc.js`.
 - `ff stop` is SIGTERM: it does not save the store. Use `FLUSH_JS` (`essentials_test.py`) before it, or a real quit.
 - Test a restart with a real quit: `Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit)` from a sandbox with its own
   timers, not only `ff stop`. Test with session restore off too.

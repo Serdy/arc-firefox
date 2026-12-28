@@ -84,7 +84,7 @@ uv run harness/ff.py stop
 ## Chrome layer (autoconfig, floating urlbar)
 
 ```sh
-uv run harness/ff.py app-copy                 # once; .ff-app/ is gitignored
+uv run harness/ff.py app-copy                 # once per worktree; add --force after a Firefox update
 uv run harness/ff.py stop
 uv run harness/ff.py install-chrome           # autoconfig into the copy, chrome/arc into .ff-profile
 uv run harness/ff.py start
@@ -116,6 +116,9 @@ With `--in-process-extensions`, chrome JS can read the popup DOM:
 - Extension shortcuts fire only from chrome-context keys (`key` without `--content`). See CLAUDE.md "Findings".
 - Without `--in-process-extensions`, extension popups and `moz-extension:` tabs load empty on this host.
 - The first `start` after a Firefox update can take longer: Firefox applies the update and relaunches.
+- A WARNING about different Firefox versions: run `app-copy --force`, `install-chrome`, then the full suite.
+- A session starts in the newest window. It fails while that window opens or closes ("contentBrowser is null").
+  Try again with a new session (`poll` in `pin_restore_test.py`).
 - On failure, read `.ff-profile/firefox.log` and `.ff-profile/geckodriver.log`.
 - Killed runs count as startup crashes. `ff start` sets `MOZ_DISABLE_AUTO_SAFE_MODE=1`, else Firefox shows a
   safe-mode prompt after 3 and Marionette never starts.
