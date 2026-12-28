@@ -118,7 +118,7 @@ History, AI Chatbot, Synced Tabs, Passwords, extension sidebars), the "Customize
 - The script sets `[arc-hide-tools]` on `sidebar-main` while `[arc-sidebar]` is on the root. Without the layout, Firefox
   shows the buttons.
 - The panels stay available: Cmd+B (Bookmarks), Cmd+Shift+H (History), View → Sidebar, and the extension's own button.
-  The sidebar settings stay in Settings → General → Browser layout.
+  The sidebar settings stay in Settings → Tabs and browsing → Browser layout.
 
 ### Look
 
@@ -135,7 +135,7 @@ History, AI Chatbot, Synced Tabs, Passwords, extension sidebars), the "Customize
 
 | Pref | Value | How it is set | Why |
 |---|---|---|---|
-| `sidebar.verticalTabs` | `true` | The user: Settings → General → Browser layout → Vertical tabs. The tests set it at runtime. | The tab list in the sidebar. Without it, the Arc layout is off and Firefox keeps its normal toolbar. |
+| `sidebar.verticalTabs` | `true` | The user: Settings → Tabs and browsing → Browser layout → Vertical tabs. The tests set it at runtime. | The tab list in the sidebar. Without it, the Arc layout is off and Firefox keeps its normal toolbar. |
 | `sidebar.revamp` | `true` | Firefox 160 default. We do not set it. | The new sidebar, needed for vertical tabs. |
 | `sidebar.visibility` | `always-show` | Firefox default. We do not set it. | The sidebar button expands and collapses the sidebar. |
 | `toolkit.legacyUserProfileCustomizations.stylesheets` | not needed | — | The loader adds author sheets with `windowUtils.loadSheetUsingURIString`. No `userChrome.css`. |

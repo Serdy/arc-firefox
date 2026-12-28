@@ -382,7 +382,7 @@
   // Arc has no tool buttons at the bottom of the sidebar. In the layout, hide the Firefox tool and extension
   // buttons and the "Customize sidebar" gear. They are in the shadow DOM of sidebar-main, where our author
   // sheets do not apply, so a style goes into the shadow root. Keys (Cmd+B, Cmd+Shift+H) and the View menu
-  // still open the panels. Settings → General → Browser layout keeps the sidebar settings.
+  // still open the panels. Settings → Tabs and browsing → Browser layout keeps the sidebar settings.
   const TOOLS_ATTR = "arc-hide-tools";
   const toolsStyle = document.createElementNS("http://www.w3.org/1999/xhtml", "style");
   toolsStyle.id = "arc-sidebar-tools-style";

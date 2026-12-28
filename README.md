@@ -44,7 +44,7 @@ Requirements: macOS, Firefox (release) in `/Applications`, git. Tested with Fire
    scripts/install.sh --check     # show what is installed, change nothing
    ```
 
-3. Start Firefox. Go to Settings → General → Browser layout and select **Vertical tabs**.
+3. Start Firefox. Go to Settings → Tabs and browsing → Browser layout and select **Vertical tabs**.
 
 The script finds the default profile of `/Applications/Firefox.app` in `profiles.ini` and asks you to confirm it.
 Use `--profile <dir>` for another profile (`about:profiles` shows the "Root Directory"), and `--app` for another Firefox.
