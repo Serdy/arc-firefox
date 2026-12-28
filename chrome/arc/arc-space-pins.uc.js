@@ -27,9 +27,6 @@
   if (!gBrowser || !SessionStore || win.arcSpacePins) {
     return;
   }
-  if ((root.getAttribute("chromehidden") || "").includes("toolbar")) {
-    return;
-  }
 
   const PIN_KEY = "arcSpacePinned";
   const KEEPER_KEY = "arcFolderKeeper";

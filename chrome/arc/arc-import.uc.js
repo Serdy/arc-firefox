@@ -15,9 +15,6 @@
   if (!gBrowser || !SessionStore || win.arcImport) {
     return;
   }
-  if ((document.documentElement.getAttribute("chromehidden") || "").includes("toolbar")) {
-    return;
-  }
 
   const ArcImport = ChromeUtils.importESModule("resource://arc-firefox/arc-import.sys.mjs");
   const MAP_PREF = "arc.import.spaces";

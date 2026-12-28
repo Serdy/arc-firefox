@@ -21,9 +21,6 @@
   if (!gBrowser || !SessionStore || win.arcTabDedup) {
     return;
   }
-  if ((document.documentElement.getAttribute("chromehidden") || "").includes("toolbar")) {
-    return;
-  }
   const { BrowserWindowTracker } = ChromeUtils.importESModule("resource:///modules/BrowserWindowTracker.sys.mjs");
   const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
 

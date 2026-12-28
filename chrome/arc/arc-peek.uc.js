@@ -25,9 +25,6 @@
   if (!gBrowser || !SessionStore || win.arcPeek) {
     return;
   }
-  if ((root.getAttribute("chromehidden") || "").includes("toolbar")) {
-    return;
-  }
 
   const AUTO_PREF = "arc.peek.auto";
   const MODIFIER_PREF = "arc.peek.modifier";

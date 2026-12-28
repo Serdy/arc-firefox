@@ -20,9 +20,6 @@
   if (!gBrowser || !SessionStore || win.arcFolders) {
     return;
   }
-  if ((document.documentElement.getAttribute("chromehidden") || "").includes("toolbar")) {
-    return;
-  }
 
   const Live = ChromeUtils.importESModule("resource://arc-firefox/arc-live-folders.sys.mjs");
   const META_PREF = "arc.folders";

@@ -25,7 +25,7 @@ The code is chrome JS and CSS, loaded through **autoconfig**:
 | File | Installed to | Does |
 |---|---|---|
 | `autoconfig/config-prefs.js` | `Firefox.app/Contents/Resources/defaults/pref/` | Turns on autoconfig (`general.config.filename`, no sandbox). |
-| `autoconfig/config.js` | `Firefox.app/Contents/Resources/` | Our loader. Loads `<profile>/chrome/arc/*.uc.css` and `*.uc.js` into each browser window. |
+| `autoconfig/config.js` | `Firefox.app/Contents/Resources/` | Our loader. Loads `<profile>/chrome/arc/*.uc.css` and `*.uc.js` into each normal browser window. Repairs the start size of windows. |
 | `chrome/arc/floating-urlbar.uc.js` | `<profile>/chrome/arc/` | Shortcuts, floating state, new-tab or current-tab behaviour, Esc and blur. |
 | `chrome/arc/floating-urlbar.uc.css` | `<profile>/chrome/arc/` | Centred box, dimmed page. |
 | `chrome/arc/arc-urlbar-tabs.sys.mjs` | `<profile>/chrome/arc/` | Results of the box: two urlbar providers and a muxer. One module per process. |
@@ -130,6 +130,35 @@ Default engine: the Firefox default engine (Settings → Search). The harness te
 and empty `browser.urlbar.merino.*` URLs. A test profile then has no suggestions and no Firefox Suggest, unlike a
 real profile. `ff start` puts back the Firefox defaults of every `browser.urlbar.*` pref that Marionette changed.
 The harness sets no urlbar pref itself.
+
+## Window types
+
+The loader (`isNormalWindow` in `autoconfig/config.js`) gives our UI only to normal browser windows. These windows keep
+the plain Firefox UI: popups of a page, extension popup windows, mini windows (Firefox 162), taskbar tabs, document
+picture-in-picture and login windows of other apps.
+
+Before, 12 scripts each checked the root attribute `chromehidden`. Firefox 161 and 162 do not set it, so the scripts
+ran in popups. Test: `harness/popup_windows_test.py`.
+
+## Start size
+
+User report: empty dark panels show for a moment when Firefox starts. Each panel was a normal window, 599x223 px,
+with our page frame and no page yet. The cause is in Firefox (162.0.1, also without our code):
+
+1. The main window closes while a popup of a page stays open. Then Firefox quits.
+2. Session restore puts the first saved window into the first normal window. That is now the popup, with its size.
+   Firefox raises the width to its minimum (599 px with vertical tabs).
+3. The user maximizes the window. The small size stays as the size under the maximized state.
+4. Each later start shows the small size first, then the maximized window.
+
+The loader repairs the saved sizes before a window uses them:
+
+- `sessionstore-state-read` (Firefox lets an observer change the session here): a popup that is the first saved window
+  loses its size and position. A normal window lower than 400 px loses its size.
+- `final-ui-startup`: a first-window height below 400 px in `xulstore.json` is removed.
+
+The windows then use the Firefox default size. Tabs do not change. Cost: a normal window that the user made lower than
+400 px starts with the default size. Test: `harness/startup_size_test.py`.
 
 ## Costs and risks
 

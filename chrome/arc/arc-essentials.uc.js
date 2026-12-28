@@ -22,11 +22,7 @@
 "use strict";
 (function arcEssentials(win) {
   const { document, gBrowser, SessionStore } = win;
-  const root = document.documentElement;
   if (!gBrowser || !SessionStore || win.arcEssentials) {
-    return;
-  }
-  if ((root.getAttribute("chromehidden") || "").includes("toolbar")) {
     return;
   }
 
