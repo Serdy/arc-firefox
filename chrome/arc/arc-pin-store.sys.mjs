@@ -22,7 +22,7 @@ const PIN_KEY = "arcSpacePinned";
 
 const path = PathUtils.join(PathUtils.profileDir, FILE);
 const entries = new Map();
-// The open windows: key -> { tabs(), claim(signature, id) }. The functions come from the window, so no window global is read here.
+// The open windows: key -> { tabs(), merged(), claim(signature, id) }. The functions come from the window, so no window global is read here.
 const live = new Map();
 
 let timer = 0;
@@ -161,6 +161,8 @@ export const ArcPinStore = {
   // Another window has this pin, with no id yet: the tab gets the id.
   claim: (exceptKey, signature, id) =>
     [...live].some(([key, win]) => key !== exceptKey && win.claim(signature, id)),
+  // Saved ids that an open window has as another tab (the same pin).
+  merged: () => new Set([...live.values()].flatMap((win) => win.merged())),
   // The open tabs of all windows, or of all windows but one.
   tabs: (exceptKey = null) => [...live].flatMap(([key, win]) => (key === exceptKey ? [] : win.tabs())),
 };

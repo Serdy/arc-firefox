@@ -50,6 +50,12 @@ file. A new window takes back the saved tabs that are not open in any window.
 - **Id:** each kept tab has the tab value `arcPinId`. A pin is open one time in all windows.
   "Restore Previous Session" and "Undo Close Window" bring the unpinned tabs; the double pins close.
   Duplicate Tab gives the copy a new id.
+- **A window that starts later:** Firefox restores the tabs of a window before our scripts load there (after its first
+  paint). A window that takes pins also counts the tabs of these windows, through SessionStore. Before, it took their
+  pins: a pin moved to the wrong window or came two times. We do not wait for these windows: a window that does not
+  paint would block the store.
+- **Two windows that start at the same time:** a window tells the others which saved pins it has as the same pin, so
+  they do not restore them again. A second copy of a folder keeps its keeper tab while it keeps a real tab.
 - **The same pin in two windows** (same section, folder, space, container and pinned URL, other ids): a window that
   takes the pins of closed windows takes it one time. A pin that is two times in one window stays two times.
 - **"Close Double Pins…"** in the space menu closes double pins of the window after a question. It shows only when there
@@ -79,7 +85,8 @@ with `Services.startup.quit(eAttemptQuit)` (the Cmd+Q path) and closes windows w
 - the main window closes before a page popup; the popup has no pins;
 - "Restore Previous Session" and "Undo Close Window": no double pins or folders;
 - first start without a file: session restore off, on, and pins only in a closed window;
-- two windows with the same pins, and two windows with different pins; "Close Double Pins…";
+- two windows with the same pins, and two windows with different pins, also when our scripts load late in the second
+  window (`harness/fixtures/slow-window.uc.js` holds its delayed startup); "Close Double Pins…";
 - closed and unpinned pins stay away; Duplicate Tab; a private window; a damaged file.
 
 By hand: a profile of Firefox 161.0 with the scripts of the version before this one, then 162.0.1 with this version.

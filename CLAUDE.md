@@ -225,6 +225,9 @@ Playwright is not used for Firefox. It cannot load extensions or see the browser
   our UI out of popups and mini windows. The scripts need no check of their own. Test: `uv run harness/popup_windows_test.py`.
 - **Session restore puts a popup into the first normal window when the main window closed first**, with the popup size.
   `autoconfig/config.js` repairs the saved sizes (0002, "Start size"). Test: `uv run harness/startup_size_test.py`.
+- **`SessionStore.promiseAllWindowsRestored` does not wait for our scripts in the other windows.** They load at the delayed
+  startup of each window. Code that looks at all windows must count windows with no `arc*` objects (`startingTabs()`).
+  To make this race always happen in a test: `harness/fixtures/slow-window.uc.js`.
 - `ff stop` is SIGTERM: it does not save the store. Use `FLUSH_JS` (`essentials_test.py`) before it, or a real quit.
 - Test a restart with a real quit: `Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit)` from a sandbox with its own
   timers, not only `ff stop`. Test with session restore off too.
